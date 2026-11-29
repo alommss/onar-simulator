@@ -5,11 +5,12 @@ window.hudApply=function(){};
    Ukuran tiap tembok 20 m x 3 m x 0,3 m. Dipasang berurutan lurus dari titik A ke titik B, urutan: GP, polos, GP, polos, ...
    Koordinat diambil dari kotak "X Z H" di game:  A = X 79,4 / Z -102,9   B = X 97,8 / Z -1123,8
    JALUR TAMBAHAN (T.lain): daftar pasangan titik A->B lain, tiap jalur dipasang dengan cara yang sama (GP, polos, GP, ...).
-   Jalur 2: A = X 26,6 / Z -365,2 (screenshot 1)  ->  B = X 22,1 / Z -533,2 (screenshot 2). Tambah item {a:{x,z},b:{x,z}} untuk jalur baru.
+   Jalur 2: A = X 14,7 / Z -361,9  ->  B = X 10,2 / Z -529,9 (dipindah dari X 26,6 / Z -365,2 -> X 22,1 / Z -533,2; bentuk & panjang sama), muka menghadap TIMUR.
+   Tambah item {a:{x,z},b:{x,z},MUKA_BARAT:true/false} untuk jalur baru; MUKA_BARAT per jalur (kalau diisi) menggantikan MUKA_BARAT global.
    Ubah angka di bawah untuk menggeser. TEMBOK_GP.on=false untuk mematikan.
    MUKA_BARAT:true = muka bergambar menghadap ke barat (-X, ke arah jalan utama); false = menghadap timur (+X).
    Tabrakan: tiap tembok dimasukkan ke FENCE_RECTS (dibaca pillarWall di core.js), jadi motor & karakter tidak bisa menembus. TABRAK:false = tembus. */
-window.TEMBOK_GP={on:true,a:{x:79.4,z:-102.9},b:{x:97.8,z:-1123.8},lain:[{a:{x:26.6,z:-365.2},b:{x:22.1,z:-533.2}}],panjang:20,y:.02,MUKA_BARAT:true,TABRAK:true,tebal:.3};
+window.TEMBOK_GP={on:true,a:{x:79.4,z:-102.9},b:{x:97.8,z:-1123.8},lain:[{a:{x:14.7,z:-361.9},b:{x:10.2,z:-529.9},MUKA_BARAT:false}],panjang:20,y:.02,MUKA_BARAT:true,TABRAK:true,tebal:.3};
 (function(){try{
  const T=window.TEMBOK_GP;if(!T.on)return;
  if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Tembok GP: game belum siap');return}
@@ -25,7 +26,7 @@ window.TEMBOK_GP={on:true,a:{x:79.4,z:-102.9},b:{x:97.8,z:-1123.8},lain:[{a:{x:2
   jalur.forEach((J,k)=>{
    const dx=J.b.x-J.a.x,dz=J.b.z-J.a.z,L=Math.hypot(dx,dz),N=Math.max(1,Math.round(L/T.panjang)),seg=L/N;
    const ux=dx/L,uz=dz/L;
-   const rotY=Math.atan2(-uz,ux)+(T.MUKA_BARAT?Math.PI:0); // sumbu panjang model (x lokal) searah garis A->B; muka (+z lokal) menghadap barat/timur
+   const barat=J.MUKA_BARAT!==undefined?J.MUKA_BARAT:T.MUKA_BARAT,rotY=Math.atan2(-uz,ux)+(barat?Math.PI:0); // sumbu panjang model (x lokal) searah garis A->B; muka (+z lokal) menghadap barat/timur
    const hl=seg/2,ht=T.tebal/2+.05,c=Math.cos(rotY),s=Math.sin(rotY);
    for(let i=0;i<N;i++){
     const t=(i+.5)/N,cx=J.a.x+dx*t,cz=J.a.z+dz*t;
