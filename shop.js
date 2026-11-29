@@ -115,7 +115,7 @@ function velgApply(nb,mod){
   const id=VELGSEL;if(!id||id==='std')return false;
   const d=SHOP_VELG.find(v=>v.id===id);if(!d)return false;
   const e=VELG_T[id];
-  if(!e||!e.T){velgTemplate(id).then(()=>{try{if(P&&P.sk)skin(P,P.sk[0],P.sk[1]);HB.set()}catch(x){console.error(x)}}).catch(()=>{});return false}
+  if(!e||!e.T){velgTemplate(id).then(()=>{try{if(P&&P.sk)skin(P,P.sk[0],P.sk[1]);HB.set();VH.src=null}catch(x){console.error(x)}}).catch(()=>{});return false}
   const T=e.T;let wf=null,wr=null;
   nb.traverse(o=>{if(o.name!=='wheel')return;let st=false;for(let p=o.parent;p&&p!==nb;p=p.parent)if(p.name==='steer'){st=true;break}if(st)wf=o;else wr=o});
   if(!wf||!wr)return false;
@@ -134,7 +134,19 @@ async function velgEquip(id){
  if(id!=='std')await velgTemplate(id);
  VELGSEL=id;saveEco();
  try{if(P&&P.sk)skin(P,P.sk[0],P.sk[1])}catch(e){console.error(e)}
- try{HB.set()}catch(e){console.error(e)}}
+ try{HB.set()}catch(e){console.error(e)}
+ try{VH.src=null}catch(e){} // pratinjau halaman KENDARAAN dibangun ulang
+}
+/* Halaman KENDARAAN > VELG & BAN: velg yang sudah dibeli mengisi slot (ketuk = pakai, ketuk lagi = balik ke velg original).
+   Slot yang belum terisi tampil EMPTY. */
+function velgVehSlots(slots,n){
+ const own=SHOP_VELG.filter(v=>OWNED.includes(v.id)),clk=()=>{try{uiSound('click')}catch(e){}};
+ slots.innerHTML=Array.from({length:n},(_,i)=>{const v=own[i];
+  return v?'<button class="vSlot has'+(VELGSEL===v.id?' on':'')+'" data-id="'+v.id+'" type="button"><span>'+v.ico+'</span><small>'+v.nama+(VELGSEL===v.id?'<br>DIPAKAI':'')+'</small></button>':'<div class="vSlot"><span>+</span><small>EMPTY</small></div>'}).join('');
+ slots.querySelectorAll('button.vSlot').forEach(b=>b.onclick=()=>{clk();
+  const id=b.dataset.id,to=VELGSEL===id?'std':id,sm=b.querySelector('small'),again=()=>{const t=document.querySelector('#vehTabs .vTab.on');if(t&&t.dataset.k==='velg')velgVehSlots(slots,n)};
+  if(sm)sm.textContent='MEMUAT…';b.disabled=true;
+  velgEquip(to).then(again).catch(e=>{console.error(e);again()})})}
 // pratinjau di toko: satu roda depan (velg + ban) di tengah layar
 function velgShopShow(ld){
  const id=SH.vsel||SHOP_VELG[0].id;
