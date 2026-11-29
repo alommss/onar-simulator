@@ -1124,7 +1124,7 @@ function paintBuild(){if(PU)return PU;
  PU={el,open(){el.style.display='flex';load()},close(){el.style.display='none'}};return PU}
 function paintOpen(on){if(on)paintBuild().open();else if(PU)PU.close()}
 function vhBuild(){if(!VH.piv)return;while(VH.piv.children.length)VH.piv.remove(VH.piv.children[0]);
- const ps=playerSrc(),b=ps?norm(ps):procBike('#ff9a1f','#7a1c1c');if(ps&&(ps.userData.hq||ps.userData.lq)&&VH.r)envBike(b,VH.r,1);paintApply(b);b.traverse(o=>o.layers.set(0));VH.piv.add(b);VH.src=ps}
+ const ps=playerSrc(),b=ps?norm(ps):procBike('#ff9a1f','#7a1c1c');if(ps&&typeof velgApply==='function')velgApply(b,ps===MODG);if(ps&&(ps.userData.hq||ps.userData.lq)&&VH.r)envBike(b,VH.r,1);paintApply(b);b.traverse(o=>o.layers.set(0));VH.piv.add(b);VH.src=ps}
 function vhInit(){if(VH.r)return true;
  try{const cv=$('vehCv'),r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
   r.setPixelRatio(Math.min(devicePixelRatio||1,3));
@@ -1160,7 +1160,7 @@ function showVehicle(){hideHome();ov.style.display='none';if(PU)PU.close();$('ve
  tabs.querySelectorAll('.vTab').forEach(b=>b.onclick=()=>{clk();
   tabs.querySelectorAll('.vTab').forEach(x=>x.classList.toggle('on',x===b));
   const u=UPG.find(x=>x[0]===b.dataset.k);
-  if(u[0]==='repaint'){slots.innerHTML='';paintOpen(true)}else{paintOpen(false);slots.innerHTML=Array.from({length:u[2]},()=>'<div class="vSlot"><span>+</span><small>COMING SOON</small></div>').join('')}});
+  if(u[0]==='repaint'){slots.innerHTML='';paintOpen(true)}else{paintOpen(false);if(u[0]==='velg'&&typeof velgVehSlots==='function')velgVehSlots(slots,u[2]);else slots.innerHTML=Array.from({length:u[2]},()=>'<div class="vSlot"><span>+</span><small>COMING SOON</small></div>').join('')}});
  $('vehBack').onclick=()=>{clk();hideVehicle();showHome();if(PAINT_DIRTY){PAINT_DIRTY=false;try{if(P&&P.sk)skin(P,P.sk[0],P.sk[1]);HB.set()}catch(e){console.error(e)}}};
  if(!VH.on&&vhInit()){VH.on=true;VH.raf=requestAnimationFrame(vhLoop)}}
 async function shopLoadModel(){

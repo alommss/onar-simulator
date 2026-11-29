@@ -35,7 +35,7 @@ const HB={cv:$('homeBike'),bike:null,t:0,last:0,w:0,h:0,set(){}};
  const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
  sc.add(new THREE.Points(pg,new THREE.PointsMaterial({map:glowT,color:0xffa84a,size:.14,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending})));
  HB.set=function(){try{if(HB.bike)sc.remove(HB.bike);
-  const ps=playerSrc(),b=ps?norm(ps):procBike('#ff9a1f','#7a1c1c');if(ps&&(ps.userData.hq||ps.userData.lq))envBike(b,r,1);paintApply(b);b.traverse(o=>o.layers.set(0));sc.add(b);HB.bike=b;HB.cv.classList.add('on')}catch(e){console.error(e)}};
+  const ps=playerSrc(),b=ps?norm(ps):procBike('#ff9a1f','#7a1c1c');if(ps&&typeof velgApply==='function')velgApply(b,ps===MODG);if(ps&&(ps.userData.hq||ps.userData.lq))envBike(b,r,1);paintApply(b);b.traverse(o=>o.layers.set(0));sc.add(b);HB.bike=b;HB.cv.classList.add('on')}catch(e){console.error(e)}};
  // ---- gestur: 1 jari putar, 2 jari cubit zoom + geser, ketuk 2x reset, scroll mouse zoom. Kamera sinematik tetap jalan (offset ditambahkan di atasnya) ----
  const T={yaw:0,el:0,zoom:1,px:0,py:0},U={yaw:0,el:0,zoom:1,px:0,py:0},ptr=new Map(),cl=(v,a,b)=>Math.max(a,Math.min(b,v));let g0=null,lastTap=0;
  const hint=document.createElement('div');hint.className='hbHint';hint.textContent='GESER PUTAR · CUBIT ZOOM · KETUK 2× RESET';$('home').appendChild(hint);
