@@ -257,7 +257,7 @@ function hqInit(){
   __hqReady=true;hqApply();
  }catch(e){console.error('hqInit',e);__hqReady=false}}
 function label(t,w,h,fg,bg){const tx=ctex(256,Math.round(256*h/w),(g,a,b)=>{g.fillStyle=bg;g.fillRect(0,0,a,b);g.fillStyle=fg;g.font='bold '+b*.6+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,a/2,b/2)});return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx}))}
-function saveEco(){try{localStorage.setItem('onarMoney',String(MONEY));localStorage.setItem('onarOwn',JSON.stringify(OWNED));localStorage.setItem('onarVeh',VEHSEL)}catch(e){}}
+function saveEco(){try{localStorage.setItem('onarMoney',String(MONEY));localStorage.setItem('onarOwn',JSON.stringify(OWNED));localStorage.setItem('onarVeh',VEHSEL);localStorage.setItem('onarVelg',VELGSEL)}catch(e){}}
 function playerSrc(){return(VEHSEL==='vario_mod'&&MODG)?MODG:custom}
 function procBike(col,jac){const g=new THREE.Group(),W=[],blk=std('#0a0a0a',.8),cm=std(col,.4,.3),jm=std(jac,.8);
  [[.55],[-.7]].forEach(([z])=>{const w=add(new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.12,16),blk),0,.3,z,g);w.rotation.z=Math.PI/2;W.push(w)});
@@ -284,7 +284,7 @@ function rigSteer(g){try{
 function steerSet(o,ang){const S=o&&o.userData&&o.userData.S;if(!S||!S.userData.ax)return;const a=S.userData.ax;_sA.set(a[0],a[1],a[2]);S.quaternion.setFromAxisAngle(_sA,ang)}
 function norm(src){const m=src.clone(true),b=new THREE.Box3().setFromObject(m),s=b.getSize(new THREE.Vector3()),k=1.8/Math.max(s.x,s.z,.01);m.scale.multiplyScalar(k);
  const b2=new THREE.Box3().setFromObject(m),c=b2.getCenter(new THREE.Vector3());m.position.set(-c.x,src.userData.gnd?0:-b2.min.y,-c.z);m.traverse(q=>{if(q.material)[].concat(q.material).forEach(mt=>['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'].forEach(k=>{if(mt[k])mt[k].anisotropy=MAXA}))});const g=new THREE.Group();g.add(m);g.rotation.y=flip?Math.PI:0;const o=new THREE.Group();o.add(g);o.userData.W=[];m.traverse(c=>{if(c.name==='wheel')o.userData.W.push(c);else if(c.name==='steer')o.userData.S=c});return o}
-function skin(b,col,jac){b.sk=[col,jac];while(b.obj.children.length)b.obj.remove(b.obj.children[0]);const um=(b.mod!==undefined?!!b.mod:(b.x<0&&VEHSEL==='vario_mod'))&&!!MODG;if(custom||um){const sr=um?MODG:custom,nb=norm(sr);if(sr.userData.hq||sr.userData.lq)envBike(nb,renderer,.55);if(b.x<0)paintApply(nb);b.obj.add(nb);b.obj.add((b.x<0&&typeof gRider==='function'&&gRider(jac))||rider(jac))}else b.obj.add(procBike(col,jac));b.obj.traverse(o=>o.layers.set(1))}
+function skin(b,col,jac){b.sk=[col,jac];while(b.obj.children.length)b.obj.remove(b.obj.children[0]);const um=(b.mod!==undefined?!!b.mod:(b.x<0&&VEHSEL==='vario_mod'))&&!!MODG;if(custom||um){const sr=um?MODG:custom,nb=norm(sr);if(b.x<0&&typeof velgApply==='function')velgApply(nb,um);if(sr.userData.hq||sr.userData.lq)envBike(nb,renderer,.55);if(b.x<0)paintApply(nb);b.obj.add(nb);b.obj.add((b.x<0&&typeof gRider==='function'&&gRider(jac))||rider(jac))}else b.obj.add(procBike(col,jac));b.obj.traverse(o=>o.layers.set(1))}
 function fxResize(w,h){if(!fxReady)return;FW=w;FH=h;
  const rp=renderer.getPixelRatio(),tw=Math.max(2,w*rp|0),th=Math.max(2,h*rp|0);
  if(!RT){const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat};
@@ -1215,6 +1215,8 @@ function shopDefModel(){if(!custom||!SH.r)return null;if(SH.def&&SH.defSrc===cus
 function shopShowModel(){
  if(!SH.piv)return;const ld=$('shopLoad');
  while(SH.piv.children.length)SH.piv.remove(SH.piv.children[0]);
+ if(SH.cat==='velg'&&typeof velgShopShow==='function'){velgShopShow(ld);return}
+ if(SH.yawV){SH.yawV=0;SH.yaw=Math.PI*.62}
  if(SH.cat!=='kendaraan'){ld.style.display='none';return}
  if(SH.sel==='vario150'){const m=shopDefModel();if(m){SH.piv.add(m);ld.style.display='none'}else{ld.textContent='MEMUAT MODEL…';ld.style.display='block';setTimeout(()=>{if(SH.on&&SH.cat==='kendaraan'&&SH.sel==='vario150')shopShowModel()},700)}return}
  if(SH.model){SH.piv.add(SH.model);ld.style.display='none';return}
@@ -1241,6 +1243,7 @@ function shopRender(){
    if(own){ab.textContent='MEMUAT…';ab.disabled=true;applyVeh(v.id).then(()=>shopRender()).catch(e=>{console.error(e);ab.textContent='GAGAL MEMUAT · COBA LAGI';ab.disabled=false})}
    else if(SH.cf!==v.id){SH.cf=v.id;shopRender();clearTimeout(SH.cft);SH.cft=setTimeout(()=>{if(SH.cf===v.id){SH.cf=null;shopRender()}},4000)}
    else if(MONEY>=v.harga){MONEY-=v.harga;OWNED.push(v.id);SH.cf=null;saveEco();shopRender()}}}
+ else if(SH.cat==='velg'&&typeof velgShopRender==='function')velgShopRender(items,info,clk);
  else{items.innerHTML=Array.from({length:5},()=>'<div class="shSoon"><span>+</span><small>COMING SOON</small></div>').join('');info.innerHTML=''}}
 function buildMod(scene){
  scene.updateMatrixWorld(true);
@@ -1261,6 +1264,7 @@ function buildMod(scene){
   const M=me.matrixWorld.clone().premultiply(T);M.decompose(me.position,me.quaternion,me.scale);
   const mt=me.material;if(mt&&!Array.isArray(mt)&&mt.color&&mt.emissive){const nm=mt.name||'',key=k<0?(isBodyMat(mt,nm)?'b':''):(/^(ruji|velg|pelek|rim)/i.test(nm)?'v':'');
    if(key){me.userData.pk=key;me.userData.dc=mt.color.toArray();me.userData.de=mt.emissive.toArray();me.userData.dm=[mt.metalness,mt.roughness]}}
+  if(k>=0){const c=chain(me);me.userData.wp=/\/disk\.?002/.test(c)?'disc':/\/(wheel_rear\.?002|disk\.?001)/.test(c)?'tire':'rim'} // penanda untuk toko VELG: ban / velg / piringan rem (tidak diganti)
   if(k>=0)me.position.sub(AX[k]);
   if(me.parent)me.parent.remove(me);
   (k>=0?W[k]:g).add(me)});
@@ -1340,6 +1344,7 @@ async function varioFromBuf(buf){
  meshes.forEach((me,i)=>{
   if(i===last&&me.geometry.index&&me.geometry.index.count<=6)return; // bidang datar 2 segitiga (bayangan), dibuang
   const w=wheelOf(me);
+  if(w>=0){let wp='rim';for(let p=me;p;p=p.parent){const n=(p.name||'').replace(/\./g,'');if(n==='ban001_4'||n==='ban_3'){wp='tire';break}if(n==='disk002_16'){wp='disc';break}}me.userData.wp=wp} // penanda untuk toko VELG
   me.matrixWorld.decompose(me.position,me.quaternion,me.scale);
   if(w>=0)me.position.sub(AX[w]);
   if(CPI.has(i))me.userData.cp=1;

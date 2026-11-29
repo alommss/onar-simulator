@@ -30,8 +30,8 @@ add(new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,3.7,8),std('#111')),5.6,1.8
 // ===== motor =====
 const dragObjs=scene.children.filter(c=>!c.isLight);
 let custom=null,customLQ=null;
-let MODG=null,MODP=null,VEHSEL='vario150',MONEY=26000000,OWNED=['vario150'];
-(function(){try{const m=localStorage.getItem('onarMoney');if(m!==null&&isFinite(+m))MONEY=Math.max(0,+m);const o=JSON.parse(localStorage.getItem('onarOwn')||'[]');if(Array.isArray(o))o.forEach(x=>{if(typeof x==='string'&&!OWNED.includes(x))OWNED.push(x)});const v=localStorage.getItem('onarVeh');if(v&&OWNED.includes(v))VEHSEL=v}catch(e){}})();
+let MODG=null,MODP=null,VEHSEL='vario150',VELGSEL='std',MONEY=100000000,OWNED=['vario150']; // uang awal 100 juta; VELGSEL = velg yang dipakai ('std' = bawaan)
+(function(){try{const m=localStorage.getItem('onarMoney');if(m!==null&&isFinite(+m))MONEY=Math.max(0,+m);if(localStorage.getItem('onarMoney100jt')!=='1'){MONEY=100000000;localStorage.setItem('onarMoney100jt','1');localStorage.setItem('onarMoney',String(MONEY))} /* sekali saja: uang di-set 100 juta */const o=JSON.parse(localStorage.getItem('onarOwn')||'[]');if(Array.isArray(o))o.forEach(x=>{if(typeof x==='string'&&!OWNED.includes(x))OWNED.push(x)});const v=localStorage.getItem('onarVeh');if(v&&OWNED.includes(v))VEHSEL=v;const vl=localStorage.getItem('onarVelg');if(vl&&OWNED.includes(vl))VELGSEL=vl}catch(e){}})();
 
 
 
