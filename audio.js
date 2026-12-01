@@ -179,3 +179,22 @@ const REV_SS=2.5,REV_SE=7.6;
   if(want){let n=0;const iv=setInterval(()=>{if(swap(true,true)||++n>40)clearInterval(iv)},1000)}
  }
 })();
+
+/* ===== HAPUS SEMUA GEDUNG GREEN PRAMUKA =====
+   Semua menara/gedung yang terdaftar di HQ.sw (gedung apartemen Green Pramuka) dilepas dari dunia beserta dekorasinya (atap/LED/lampu).
+   Dicek tiap detik supaya gedung yang dimuat belakangan ikut hilang. Objek bernama gedung/apart/tower/building/bldg ikut disembunyikan.
+   Matikan: GPC_GEDUNG.hapus=false sebelum game mulai (gedung yang sudah dilepas tidak kembali sampai game dimuat ulang). */
+(function(){
+ 'use strict';
+ const G=window.GPC_GEDUNG={hapus:true,n:0};
+ const re=/gedung|apart|tower|building|bldg/i;
+ let sweep=0;
+ setInterval(()=>{
+  if(!G.hapus)return;
+  try{
+   if(typeof HQ!=='undefined'&&HQ&&HQ.sw){HQ.sw.forEach(r=>{
+    if(r.mesh&&r.mesh.parent){r.mesh.parent.remove(r.mesh);G.n++}
+    if(r.deco&&r.deco.parent)r.deco.parent.remove(r.deco)})}
+   if(++sweep%3===0&&typeof owG!=='undefined'&&owG){owG.traverse(o=>{if(o.visible&&o.name&&re.test(o.name)&&(o.isMesh||o.isGroup))o.visible=false})}
+  }catch(e){console.error('hapus gedung',e)}},1000);
+})();
