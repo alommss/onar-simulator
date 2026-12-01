@@ -309,6 +309,8 @@ const LB={ch:0,rel:0,bt:0,pk:0,was:false,mul:1};
    TOP SPEED: HPV.vmax (m/s, 29.72 = ~107 km/j; sebelumnya batas fisika di core.js 33 m/s = ~119 km/j). Di core.js gas menambah kecepatan dengan faktor (1-(v/33)^1.6), jadi HPV.k() dikali rasio faktor vmax terhadap faktor 33 -> dorongan hilang mulus saat mendekati vmax.
    Mode SANTAYY (batas 18.2) tidak ikut diubah kecuali HP-nya. Setel HPV.hp dan HPV.vmax untuk mengatur. */
 const HPV={base:11,hp:9,vmax:29.72};
+/* TIKUNGAN: TURN.k = pengali kecepatan belok motor (1 = lama). Makin besar makin tajam/"nikung"; dipakai di stepOW (core.js). */
+const TURN={k:1.5};
 HPV.k=()=>{const k=HPV.hp/HPV.base;try{if(typeof santay==='function'&&santay())return k;const v=(typeof P!=='undefined'&&P)?P.v:0,g=x=>Math.max(0,1-Math.pow(v/x,1.6)),d=g(33);return d<1e-6?k:k*g(HPV.vmax)/d}catch(e){return k}};
 // Burnout lalu gas: akselerasi awal naik (maks +55% kalau burnout lama), lalu turun pelan ke normal dalam 2,2 detik. Hanya mode ONARR.
 
@@ -712,11 +714,11 @@ const CAM_WALLS=SPBU_WALLS.map(b=>[b[0],b[1],b[2],b[3],3]).concat([[-35.5,-9.5,-
 
 
 const hold=(id,k)=>{const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}inp[k]=1});['pointerup','pointercancel'].forEach(n=>el.addEventListener(n,()=>inp[k]=0))};
-hold('bl','l');hold('br','r');hold('brk','brk');hold('bn','bn');hold('rv','rev');hold('run','run');
+hold('bl','l');hold('br','r');hold('brk','brk');hold('bn','bn');hold('run','run');
 $('mt').addEventListener('pointerdown',e=>{e.preventDefault();toggleMount()});
 addEventListener('keydown',e=>{if(e.code==='KeyE')toggleMount()});
 
-const kk={ShiftLeft:'run',ShiftRight:'run',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',KeyS:'brk',ArrowDown:'brk',KeyB:'bn',KeyV:'rev'};
+const kk={ShiftLeft:'run',ShiftRight:'run',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',KeyS:'brk',ArrowDown:'brk',KeyB:'bn'};
 addEventListener('keydown',e=>{if(kk[e.code])inp[kk[e.code]]=1;if(e.code==='KeyW')setGas(true)});
 addEventListener('keyup',e=>{if(kk[e.code])inp[kk[e.code]]=0;if(e.code==='KeyW')setGas(false)});
 
