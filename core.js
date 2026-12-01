@@ -673,12 +673,13 @@ function stepOW(dt){
  const jx=ow.foot&&Math.abs(joy.x)>.12?joy.x:0;ow.steer+=(Math.max(-1,Math.min(1,(inp.l?1:0)-(inp.r?1:0)-jx))-ow.steer)*Math.min(1,dt*8);
  if(ow.foot){const ya=ow.cb+cyaw;let ix=(inp.r?1:0)-(inp.l?1:0),iy=(gas?1:0)-(inp.brk?1:0),mg=(ix||iy)?(inp.run?1:.6):0;const jx=Math.abs(joy.x)>.12?joy.x:0,jy=Math.abs(joy.y)>.12?-joy.y:0;if(jx||jy){ix=jx;iy=jy;mg=Math.min(1,Math.hypot(jx,jy))}const il=Math.hypot(ix,iy)||1;ix/=il;iy/=il;let tv=0;if(mg>0){const dx=-Math.sin(ya)*iy+Math.cos(ya)*ix,dz=-Math.cos(ya)*iy-Math.sin(ya)*ix,tg=Math.atan2(-dx,-dz);let df=tg-wk.h;df=Math.atan2(Math.sin(df),Math.cos(df));wk.h+=df*Math.min(1,dt*10);tv=(mg<.75?mg/.75*2.2:2.2+Math.min(1,(mg-.75)/.25)*3.3)*Math.max(0,1-Math.abs(df)/2.2)}wk.v+=(tv-wk.v)*Math.min(1,dt*8);
   wk.x-=Math.sin(wk.h)*wk.v*dt;wk.z-=Math.cos(wk.h)*wk.v*dt;ow.odo+=Math.abs(wk.v)*dt;wk.t+=Math.abs(wk.v)*dt*2.6;P.th=0;P.burn=false;P.rv=0;rpmStep(P,dt,false);return}
- {const rvOK=!!(inp.rev&&P.v<.6&&!inp.bn&&!inp.brk&&!gas);P.rv=P.rv||0;P.rv+=((rvOK?-1.3:0)-P.rv)*Math.min(1,dt*(rvOK?4:9));if(Math.abs(P.rv)<.01)P.rv=0;const rb=$('rv');if(rb)rb.classList.toggle('on',!!inp.rev)}
+ {const rvOK=!!(inp.brk&&P.v<.6&&!inp.bn&&!gas); // tombol REM: saat melaju = mengerem, begitu motor berhenti dan rem masih ditahan = motor mundur (tombol MUNDUR dihapus)
+ P.rv=P.rv||0;P.rv+=((rvOK?-1.3:0)-P.rv)*Math.min(1,dt*(rvOK?4:9));if(Math.abs(P.rv)<.01)P.rv=0}
  launchBoost(dt,!!(inp.bn&&P.v<6));
  P.th+=((gas&&(typeof FUEL_L==='undefined'||FUEL_L>0)?1:0)-P.th)*Math.min(1,dt*7);
  P.v=Math.max(0,P.v+P.th*4.6*HPV.k()*LB.mul*Math.max(0,1-Math.pow(P.v/(santay()?18.2:33),1.6))*dt-(1-P.th)*(1.2+.004*P.v*P.v)*dt-((inp.brk||(inp.bn&&P.v<6))?14*dt:0));
  P.burn=!!(inp.bn&&P.v<6);{const bb=$('bn');if(bb)bb.classList.toggle('on',P.burn)}rpmStep(P,dt,false);
- ow.h+=ow.steer*dt*FEEL*(Math.min(P.v,9)/9)*1.7/(1+P.v/22);if(P.burn)ow.h+=ow.steer*dt*1.5;if(P.rv<0)ow.h-=ow.steer*dt*.7*Math.min(1,-P.rv/1.3);
+ ow.h+=ow.steer*dt*FEEL*(Math.min(P.v,9)/9)*1.7*TURN.k/(1+P.v/22);if(P.burn)ow.h+=ow.steer*dt*1.5;if(P.rv<0)ow.h-=ow.steer*dt*.7*Math.min(1,-P.rv/1.3);
  const mv=P.v+P.rv,nx=ow.x-Math.sin(ow.h)*mv*dt*FEEL,nz=ow.z-Math.cos(ow.h)*mv*dt*FEEL;ow.x=nx;ow.z=nz;ow.odo+=(P.v+Math.abs(P.rv))*dt*FEEL;if(typeof fuelUse==='function')fuelUse((P.v+Math.abs(P.rv))*dt*FEEL)}
 function tbOff(z){return TB.on?TB.A*tbSS((z-TB.a0)/(TB.a1-TB.a0)):0}
 function tbYaw(z){return Math.atan((tbOff(z+.5)-tbOff(z-.5)))}
