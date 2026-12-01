@@ -312,6 +312,39 @@ const HPV={base:11,hp:9,vmax:29.72};
 HPV.k=()=>{const k=HPV.hp/HPV.base;try{if(typeof santay==='function'&&santay())return k;const v=(typeof P!=='undefined'&&P)?P.v:0,g=x=>Math.max(0,1-Math.pow(v/x,1.6)),d=g(33);return d<1e-6?k:k*g(HPV.vmax)/d}catch(e){return k}};
 // Burnout lalu gas: akselerasi awal naik (maks +55% kalau burnout lama), lalu turun pelan ke normal dalam 2,2 detik. Hanya mode ONARR.
 
+/* ===== TIANG BETON TOL (model GLB buatan pemain: models/tiang_beton_tol.glb) =====
+   Menggantikan SEMUA tiang beton kotak penopang jalan tol layang: dek kiri (RD) + tanjakan/turunan + tiang tengah, sambungan SJ, flyover TOL2,
+   tiang pulau (ISLS) dan dek kedua di kanan (GJ). Pilar besar GJ tetap dihapus seperti sebelumnya (GJ_HAPUS_PIL).
+   TIANG_H = tinggi model (m): dasar y=0 sampai puncak y=TIANG_H. TINGGI DEK TOL MENGIKUTI TIANG: dasar dek = TIANG_H, permukaan jalan = TIANG_H + tebal dek
+   (RD.H = TIANG_H+1, SJ.cA, TOL2.H = TIANG_H+.95, ISLS DB, dek kedua GJ). Ganti TIANG_H -> semua dek ikut naik/turun.
+   tiangTol(parent,x,z,h,ry,s): taruh satu tiang di parent (koordinat lokal). h = tinggi tiang (default TIANG_H; model diskalakan vertikal h/TIANG_H,
+   dipakai di bawah tanjakan/turunan yang tingginya berubah), ry = putaran Y, s = skala lebar. Model dimuat sekali (dibagi semua tiang);
+   sebelum selesai dimuat tiang ditunda, kalau gagal dimuat dipakai tiang kotak lama supaya dek tidak melayang. */
+const TIANG_H=7;
+const TIANG={T:null,H0:TIANG_H,q:[],p:null,bm:null};
+function tiangBox(it){ // cadangan kalau model GLB gagal dimuat
+ if(!TIANG.bm){TIANG.bm=std('#383a40',.9);TIANG.bm.fog=false}
+ const m=new THREE.Mesh(new THREE.BoxGeometry(1.8*it.s,it.h,1.8*it.s),TIANG.bm);m.position.set(it.x,it.h/2,it.z);m.rotation.y=it.ry;it.parent.add(m)}
+function tiangPut(it){
+ const g=TIANG.T.clone(true); // geometri & tekstur dipakai bersama semua tiang
+ g.position.set(it.x,0,it.z);g.rotation.y=it.ry;g.scale.set(it.s,it.h/TIANG.H0,it.s);it.parent.add(g)}
+function tiangTol(parent,x,z,h,ry,s){
+ const it={parent,x,z,h:h==null?TIANG_H:h,ry:ry||0,s:s||1};
+ if(TIANG.T){tiangPut(it);return}
+ TIANG.q.push(it);
+ if(TIANG.p)return;
+ TIANG.p=chB64ToBuf(null,'tiang_beton_tol.glb').then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))).then(gl=>{
+  const sc=gl.scene;sc.updateMatrixWorld(true);
+  const bb=new THREE.Box3().setFromObject(sc),c=bb.getCenter(new THREE.Vector3()),root=new THREE.Group();
+  sc.position.set(-c.x,-bb.min.y,-c.z);root.add(sc); // dasar di y=0, tengah di x/z=0
+  TIANG.H0=bb.max.y-bb.min.y;if(Math.abs(TIANG.H0-TIANG_H)>.05)console.warn('Tiang tol: tinggi model '+TIANG.H0.toFixed(2)+' m, TIANG_H '+TIANG_H+' m (dek dihitung dari TIANG_H)');
+  sc.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(!m)return;
+   m.fog=false; // sama seperti dek jalan layang lain
+   if(m.map&&!m.emissiveMap){m.emissiveMap=m.map;m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=.3} // malam: angkat sedikit supaya tekstur batu terbaca
+   m.needsUpdate=true})});
+  TIANG.T=root;TIANG.q.splice(0).forEach(tiangPut)
+ }).catch(e=>{console.error('Tiang tol (model GLB)',e);TIANG.q.splice(0).forEach(tiangBox)})}
+
 // Kalibrasi rasa kecepatan di jalan: 1 = skala asli, makin besar motor terasa makin cepat pada km/j yang sama (angka km/j di HUD tidak berubah)
 const FEEL=1.5;
 
@@ -331,7 +364,7 @@ const tbSS=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 
 
 
-const RD={x:30,z:95,h:Math.PI,in:false,pd:0,H:6.5,D0:38,D1:150,D2:365.3,D3:477.3,HW:7.4};
+const RD={x:30,z:95,h:Math.PI,in:false,pd:0,H:TIANG_H+1,D0:38,D1:150,D2:365.3,D3:477.3,HW:7.4};
 
 
 
@@ -346,7 +379,7 @@ const dash=(g,x,w)=>{g.fillStyle='#d8d8d8';g.fillRect(x-1,10,w,30);g.fillRect(x-
 const gT=ctex(256,200,(g,w,h)=>{g.fillStyle='#202127';g.fillRect(0,0,w,h);noise(g,w,h);g.fillStyle='#2f6f4f';g.fillRect(75+150,0,28,h);
  [38,117,150,183,224].forEach(x=>dash(g,x,3));g.fillStyle='#d8d8d8';[73,77,254].forEach(x=>g.fillRect(x,0,3,h)) /* garis tepi putih di sisi trotoar (px 2, X~44.8) dihapus */},1,L/20);
 const gp=add(new THREE.Mesh(new THREE.PlaneGeometry(25.6,L),new THREE.MeshStandardMaterial({map:gT,roughness:.35,metalness:.2})),-2.2,.03,-cx,G);gp.rotation.x=-Math.PI/2;
-// dek tanjakan (naik 6,5 m, datar, turun lagi)
+// dek tanjakan (naik setinggi RD.H = TIANG_H + 1 m, datar, turun lagi)
 const N=(RD.D3-RD.D0)/4,dT=ctex(148,200,(g,w,h)=>{g.fillStyle='#202127';g.fillRect(0,0,w,h);noise(g,w,h);[41,74,107].forEach(x=>dash(g,x,3));g.fillStyle='#d8d8d8';[5,142].forEach(x=>g.fillRect(x,0,3,h))},1,(RD.D3-RD.D0)/20);
 const dg=new THREE.PlaneGeometry(14.8,RD.D3-RD.D0,1,N);dg.rotateX(-Math.PI/2);const pa=dg.attributes.position,mid=(RD.D0+RD.D3)/2;
 for(let i=0;i<pa.count;i++)pa.setY(i,rdY(mid-pa.getZ(i))+.05);dg.computeVertexNormals();
@@ -375,26 +408,21 @@ const TS=-340,TE=RD.D2; // ujung belakang (TS, negatif = mundur ke arah Green Pr
 {const bg=new THREE.BoxGeometry(14,1,TE-TS,1,1,Math.ceil((TE-TS)/4)),pp=bg.attributes.position;
  for(let i=0;i<pp.count;i++){const d=(TS+TE)/2-pp.getZ(i);pp.setX(i,pp.getX(i)-tbOff(RD.z+d))}
  bg.computeBoundingBox();bg.computeBoundingSphere();
- add(new THREE.Mesh(bg,sM),-15,6,-(TS+TE)/2,G)}
-// turunan dek kiri: menurun dari tinggi 6.5 m di d=RD.D2 ke 0 di d=RD.D3 (sama dengan dek jalan utama)
+ add(new THREE.Mesh(bg,sM),-15,RD.H-.5,-(TS+TE)/2,G)}
+// turunan dek kiri: menurun dari tinggi RD.H di d=RD.D2 ke 0 di d=RD.D3 (sama dengan dek jalan utama)
 {const rl=Math.hypot(RD.D3-RD.D2,RD.H),th=Math.atan2(-RD.H,RD.D3-RD.D2),rg=new THREE.BoxGeometry(14,1,rl,1,1,Math.ceil(rl/4)),rq=rg.attributes.position;
  for(let i=0;i<rq.count;i++){const d=(RD.D2+RD.D3)/2-rq.getY(i)*Math.sin(th)-rq.getZ(i)*Math.cos(th);rq.setX(i,rq.getX(i)-tbOff(RD.z+d))}
  rg.computeBoundingBox();rg.computeBoundingSphere();
  const rm=add(new THREE.Mesh(rg,sM),-15,RD.H/2-.5*Math.cos(th),-(RD.D2+RD.D3)/2,G);rm.rotation.x=th}
-const mT=ctex(128,256,(g,w,h)=>{g.fillStyle='#b7b2a8';g.fillRect(0,0,w,h);const c=['#ff8a1f','#2f9bff','#ff3b8a','#ffd23f','#27c4a0','#7a4bd6'];for(let i=0;i<34;i++){g.fillStyle=c[i%6];g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,8+Math.random()*26,6+Math.random()*18,Math.random()*3,0,6.28);g.fill()}});
-const pm=[std('#383a40',.9)],mu=new THREE.MeshStandardMaterial({map:mT,roughness:.8});pm[0].fog=mu.fog=false;
-const pgG=new THREE.BoxGeometry(1.8,5.5,1.8),pls=[];
-for(let i=-10;i<Math.floor((TE-20)/35)+1;i++){const d=20+i*35;const w=rdWorld(-15,d);if(inHapus(w[1]))continue;if(i)pls.push(d);else{const m0=add(new THREE.Mesh(pgG,mu),-15-tbOff(w[1]),2.75,-d,G);m0.rotation.y=tbYaw(w[1])}
- (window.GP_POLES=window.GP_POLES||[]).push([w[0]+tbOff(w[1]),w[1]])}
-const pI=new THREE.InstancedMesh(pgG,pm[0],pls.length);pls.forEach((d,i)=>{const zw=RD.z+d;O3.position.set(-15-tbOff(zw),2.75,-d);O3.rotation.set(0,tbYaw(zw),0);O3.updateMatrix();pI.setMatrixAt(i,O3.matrix)});G.add(pI);
+// tiang beton dek kiri: model GLB (tiangTol). Tiap 35 m di sisi kiri dek (x lokal -15), mengikuti belokan dek (tbOff/tbYaw)
+const pole0=(x,z)=>(window.GP_POLES=window.GP_POLES||[]).push([x,z]);
+for(let i=-10;i<Math.floor((TE-20)/35)+1;i++){const d=20+i*35;const w=rdWorld(-15,d);if(inHapus(w[1]))continue;
+ tiangTol(G,-15-tbOff(w[1]),-d,TIANG_H,tbYaw(w[1]));pole0(w[0]+tbOff(w[1]),w[1])}
 // pilar di bawah turunan dek kiri: tinggi mengikuti dek, hilang kalau sudah pendek
-{const rp=[];for(let d=20+Math.floor((TE-20)/35+1)*35;d<RD.D3;d+=35){const h=rdY(d)-1;if(h>=1)rp.push([d,h])}
- const rI=new THREE.InstancedMesh(pgG,pm[0],Math.max(1,rp.length));rI.count=rp.length;
- rp.forEach(([d,h],i)=>{const w=rdWorld(-15,d);O3.position.set(-15-tbOff(w[1]),h/2,-d);O3.rotation.set(0,tbYaw(w[1]),0);O3.scale.set(1,h/5.5,1);O3.updateMatrix();rI.setMatrixAt(i,O3.matrix);(window.GP_POLES=window.GP_POLES||[]).push([w[0]+tbOff(w[1]),w[1]])});
- O3.scale.set(1,1,1);G.add(rI)}
+for(let d=20+Math.floor((TE-20)/35+1)*35;d<RD.D3;d+=35){const h=rdY(d)-1;if(h<1)continue;const w=rdWorld(-15,d);
+ tiangTol(G,-15-tbOff(w[1]),-d,h,tbYaw(w[1]));pole0(w[0]+tbOff(w[1]),w[1])}
 // tiang tengah di bawah tanjakan
-const cl=[];for(let d=66;d<RD.D3-10;d+=32){const y=rdY(d)-.9;if(y>1)cl.push([d,y])}
-const cpI=new THREE.InstancedMesh(new THREE.BoxGeometry(1.6,1,1.6),pm[0],cl.length);cl.forEach(([d,y],i)=>{O3.position.set(0,y/2,-d);O3.rotation.set(0,0,0);O3.scale.set(1,y,1);O3.updateMatrix();cpI.setMatrixAt(i,O3.matrix)});O3.scale.set(1,1,1);G.add(cpI);
+for(let d=66;d<RD.D3-10;d+=32){const y=rdY(d)-.85;if(y>1)tiangTol(G,0,-d,y,0)}
 G.traverse(o=>{if(o.isInstancedMesh)o.frustumCulled=false;if(o.isMesh&&o.material!==tM&&o.material!==lM2&&o.material!==pM)[].concat(o.material).forEach(m=>{m.fog=false})});
 }catch(e){console.error('jalan layang',e)}})();
 
@@ -535,15 +563,15 @@ const GJ_HAPUS_PIL={d0:19,d1:1e9};
 const ps=[],pc=[],pb=[];for(let d=20;d<L+60;d+=35){if(d>=GJ_HAPUS_PIL.d0&&d<=GJ_HAPUS_PIL.d1)continue;ps.push([12.2,4.2,d]);pc.push([12.2,8.3,d]);pb.push([12.2,.65,d]);[11.3,12.2,13.1].forEach(u=>pole(u,d))}
 I(new THREE.BoxGeometry(2.4,8.4,2.2),conc,ps);I(new THREE.BoxGeometry(6.6,1.2,2.8),conc,pc);I(new THREE.BoxGeometry(3,1.3,2.6),conc,pb);
 // dek kedua lebih rendah di kejauhan kanan + pohon di bawahnya
-B(32,1.4,DL,conc,56,7.2,L/2);const p2=[];for(let d=10;d<L+80;d+=30)p2.push([44,3.2,d]);I(new THREE.BoxGeometry(1.8,6.4,1.8),conc,p2);
+B(32,1.4,DL,conc,56,TIANG_H+.7,L/2);for(let d=10;d<L+80;d+=30)tiangTol(G,44,-d,TIANG_H,0); // dek setebal 1,4 bertumpu di puncak tiang GLB
 G.traverse(o=>{if(o.isInstancedMesh)o.frustumCulled=false});
 }catch(e){console.error('Jalan Tol Layang',e)}})();
 
 /* ===== SAMBUNGAN JALAN LAYANG: dek kiri (RD) -> dek tol kanan (GJ) =====
    Menutup celah antara ujung depan dek kiri (dunia z sekitar -245) dan awal dek tol kanan (z = GJ.z0+40).
-   Dek meliuk halus (smoothstep): lebar 14 -> 34 m, tinggi atas 6,5 -> 11,2 m, jadi kedua ujungnya pas rata dengan dek yang sudah ada.
+   Dek meliuk halus (smoothstep): lebar 14 -> 34 m, tinggi atas RD.H (TIANG_H+1) -> 11,2 m, jadi kedua ujungnya pas rata dengan dek yang sudah ada.
    Ubah SJ.* kalau mau menyesuaikan. Visual saja (tidak bisa dikendarai), sama seperti dek kiri & kanannya. */
-const SJ=(()=>{const a=rdWorld(-15,-340);return{xA:a[0],zA:a[1],wA:14,cA:6,tA:1,xB:40+22.5,zB:GJ.z0+40,wB:34,cB:10.1,tB:2.2,N:48}})();
+const SJ=(()=>{const a=rdWorld(-15,-340);return{xA:a[0],zA:a[1],wA:14,cA:RD.H-.5,tA:1,xB:40+22.5,zB:GJ.z0+40,wB:34,cB:10.1,tB:2.2,N:48}})();
 (function(){try{
 const G=new THREE.Group();owG.add(G);
 const ss=t=>t*t*(3-2*t);
@@ -563,7 +591,7 @@ const mt=std('#222328',.5,.2),mc=std('#33353a',.9),pm=std('#383a40',.9);[mt,mc,p
 G.add(new THREE.Mesh(geo,[mt,mc]));
 // pilar mengikuti pola dek kiri (jarak 35 m); dek yang melebar ditopang 2 pilar + balok kepala
 const pole=(x,z)=>(window.GP_POLES=window.GP_POLES||[]).push([x,z]);
-const col=(x,z,h,w)=>{if(inHapus(z))return;const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),pm);m.position.set(x,h/2,z);G.add(m);pole(x,z)};
+const col=(x,z,h,w)=>{if(inHapus(z))return;tiangTol(G,x,z,h,0,w/1.8);pole(x,z)};
 for(let z=SJ.zA-25;z>SJ.zB+5;z-=35){const o=at((SJ.zA-z)/(SJ.zA-SJ.zB));
  if(o.w<=18)col(o.xc,z,o.yb,1.8);
  else{const cp=new THREE.Mesh(new THREE.BoxGeometry(o.w*.8,1.2,2.4),pm);cp.position.set(o.xc,o.yb-.6,z);G.add(cp);[-1,1].forEach(k=>col(o.xc+k*o.w*.28,z,o.yb-1.2,2.2))}}
@@ -632,9 +660,9 @@ if(L.clear&&window.GPG){const G=window.GPG;G.updateMatrixWorld(true);const bb=ne
 /* ===== PULAU LALU LINTAS + TIANG JALAN LAYANG BERMURAL + LAMPU LALU LINTAS (replika foto Street View) =====
    Titik pusat dari koordinat: X 46.4, Z -66.0 (tepat di bawah dek jalan layang kiri, di ujung depan trotoar lebar).
    ISL = pulau beton (w = lebar sumbu x, l = panjang sumbu z, h = tinggi). Motor TIDAK bisa naik; karakter jalan kaki bisa.
-   PIL = tiang (sx x sz), menopang dek (dasar dek y = 5,5). Tiang menghalangi motor dan karakter. */
+   PIL = kotak tabrakan tiang (sx x sz), menopang dek (dasar dek y = TIANG_H). Tiang menghalangi motor dan karakter. */
 const ISL={x:46.4,z:-66,w:5.2,l:8,h:.2}; // bentuk OVAL: w = lebar (sumbu x), l = panjang (sumbu z)
-const PIL={x:46.4,z:-66,sx:2.4,sz:3};
+const PIL={x:46.4,z:-66,sx:1.9,sz:1.9}; // kotak tabrakan tiang (model GLB ~1,82 x 1,82 m)
 // daftar lokasi pulau+tiang (salinan). Tambah baris baru {x,z} untuk menambah lagi.
 const ISLS=[{x:46.4,z:-66},{x:46.8,z:-43.2}];
 
@@ -642,7 +670,7 @@ const ISLS=[{x:46.4,z:-66},{x:46.8,z:-43.2}];
 
 
 ISLS.forEach(S=>{try{
-const I=Object.assign({},ISL,S),Q=Object.assign({},PIL,S),DB=5.5; // DB = dasar dek layang
+const I=Object.assign({},ISL,S),Q=Object.assign({},PIL,S),DB=TIANG_H; // DB = dasar dek layang (= puncak tiang)
 // pulau: lantai paving + dinding tegak + bibir terang
 const pT=ctex(128,128,(g,w,h)=>{g.fillStyle='#8a8882';g.fillRect(0,0,w,h);sgrain(g,w,h,500,.06);g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2)},I.w/2,I.l/2);
 const ea=I.w/2,eb=I.l/2;
@@ -652,19 +680,8 @@ const sdw=new THREE.MeshStandardMaterial({color:0xa09d95,roughness:.9,emissive:0
 const wl=new THREE.Mesh(new THREE.CylinderGeometry(1,1,I.h,64,1,true),sdw);wl.scale.set(ea,1,eb);wl.position.set(I.x,I.h/2,I.z);owG.add(wl);
 const lip=new THREE.MeshStandardMaterial({color:0xd0cdc4,roughness:.8,emissive:0x34322e,side:THREE.DoubleSide});
 const rg2=new THREE.Mesh(new THREE.RingGeometry(.95,1,64),lip);rg2.scale.set(ea,eb,1);rg2.rotation.x=-Math.PI/2;rg2.position.set(I.x,I.h+.012,I.z);owG.add(rg2);
-// mural tiang: latar oranye, orang-orangan (atlet), lingkaran, corat-coret abu-abu di bawah
-const mT=ctex(256,512,(g,W,H)=>{const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#f08a38');gr.addColorStop(1,'#d9622a');g.fillStyle=gr;g.fillRect(0,0,W,H);
- for(let i=0;i<9;i++){g.fillStyle=i%2?'rgba(255,214,90,.55)':'rgba(255,255,255,.28)';g.beginPath();g.arc(30+((i*83)%200),60+((i*61)%300),20+(i%3)*10,0,7);g.fill()}
- g.strokeStyle='#7a1f14';g.lineWidth=7;g.lineCap='round';
- for(let i=0;i<6;i++){const x=40+(i%2)*110+((i*29)%30),y=80+Math.floor(i/2)*100,a=(i%3-1)*.6;g.beginPath();g.arc(x,y,10,0,7);g.stroke();
-  g.beginPath();g.moveTo(x,y+10);g.lineTo(x,y+48);g.moveTo(x,y+22);g.lineTo(x+22*Math.cos(a),y+22-16*Math.sin(a+.8));g.moveTo(x,y+22);g.lineTo(x-22*Math.cos(a),y+22+12);g.moveTo(x,y+48);g.lineTo(x+16,y+82);g.moveTo(x,y+48);g.lineTo(x-14,y+80);g.stroke()}
- g.fillStyle='#fff';g.font='bold 22px sans-serif';g.textAlign='center';g.fillText('JUARA',W/2,36);
- g.fillStyle='#8f8c86';g.fillRect(0,H*.8,W,H*.2);g.strokeStyle='#2b2b2b';g.lineWidth=5;g.beginPath();for(let x=10;x<W;x+=24){g.moveTo(x,H*.82);g.lineTo(x+14,H*.97);g.lineTo(x+22,H*.84)}g.stroke()},1,1);
-const mm=new THREE.MeshStandardMaterial({map:mT,roughness:.85,emissive:0x2a1608,emissiveMap:mT,emissiveIntensity:.45}),cc=new THREE.MeshStandardMaterial({color:0x8c8a86,roughness:.9,emissive:0x1d1c1a});
-const sh=DB-.6-I.h;
-const shaft=new THREE.Mesh(new THREE.BoxGeometry(Q.sx,sh,Q.sz),[mm,mm,cc,cc,mm,mm]);shaft.position.set(Q.x,I.h+sh/2,Q.z);owG.add(shaft);
-const cap=new THREE.Mesh(new THREE.BoxGeometry(Q.sx+1.1,.6,Q.sz+1),cc);cap.position.set(Q.x,DB-.3,Q.z);owG.add(cap);
-const bs=new THREE.Mesh(new THREE.BoxGeometry(Q.sx+.3,.25,Q.sz+.3),cc);bs.position.set(Q.x,I.h+.125,Q.z);owG.add(bs);
+// tiang beton: model GLB (tinggi TIANG_H, menopang dek layang kiri)
+tiangTol(owG,Q.x,Q.z,TIANG_H,0);
 // lampu lalu lintas di kedua ujung pulau (merah menyala), menghadap pengendara dari tiap arah
 const rg=glowM(0xff2a2a),bk=std('#111',.6),pm=std('#3d3d42',.6,.5);
 [[1,I.z+I.l/2-.7],[-1,I.z-I.l/2+.7]].forEach(([sd,pz])=>{
@@ -1032,7 +1049,7 @@ try{(function(){
    Lebar: X 26,5 s/d 36,9 (dari koordinat screenshot 1 & 2). Mulai di Z -599 (screenshot: Z -600,4 / -597,6), memanjang ke arah -Z.
    Naik landai D 0..D1 (tanggul padat), datar setinggi H di D1..D2 (ditopang pilar), turun D2..D3. D = jarak dari TOL2.z0.
    Motor masuk dari ujung awal (lajur gerbang tol), di dek tertahan pagar beton kiri-kanan. TOL2.on=false untuk mematikan. */
-const TOL2={on:true,x0:26.5,x1:36.9,z0:-599,H:6.5,D1:110,D2:460,D3:570,in:false,pd:0};window.TOL2=TOL2;
+const TOL2={on:true,x0:26.5,x1:36.9,z0:-599,H:TIANG_H+.95,D1:110,D2:460,D3:570,in:false,pd:0};window.TOL2=TOL2;
 const tolY=d=>{const T=TOL2;return d<=0||d>=T.D3?0:d<T.D1?T.H*d/T.D1:d<=T.D2?T.H:T.H*(T.D3-d)/(T.D3-T.D2)};
 const tolLoc=(x,z)=>[x-(TOL2.x0+TOL2.x1)/2,TOL2.z0-z];
 window.tolH=function(x,z){const T=TOL2;if(!T.on||!T.in||ow.foot)return null;const[lx,d]=tolLoc(x,z);return(d>0&&d<T.D3&&Math.abs(lx)<=(T.x1-T.x0)/2)?tolY(d)+.05:null};
@@ -1066,10 +1083,8 @@ window.tolWall=function(){const T=TOL2;if(!T.on)return;
  const bI=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,1,5.05),conc,N*2);let k=0;
  for(let i=0;i<N;i++){const a=i*5,ya=tolY(a),yb=tolY(a+5);[T.x0+.25,T.x1-.25].forEach(x=>{O3.position.set(x,(ya+yb)/2+.55,T.z0-(a+2.5));O3.rotation.set(Math.atan2(yb-ya,5),0,0);O3.updateMatrix();bI.setMatrixAt(k++,O3.matrix)})}
  bI.frustumCulled=false;owG.add(bI);
- // pilar T (kolom + balok kepala) di bagian datar
- for(let p=T.D1+20;p<T.D2-10;p+=35){const z=T.z0-p;
-  const col=new THREE.Mesh(new THREE.BoxGeometry(2.2,T.H-SL-1.2,2.2),conc);col.position.set(cx,(T.H-SL-1.2)/2,z);owG.add(col);
-  const cap=new THREE.Mesh(new THREE.BoxGeometry(W*.75,1.2,2.4),conc);cap.position.set(cx,T.H-SL-.6,z);owG.add(cap)}
+ // tiang beton model GLB di bagian datar (dasar dek = T.H + .05 - SL = TIANG_H + .05)
+ for(let p=T.D1+20;p<T.D2-10;p+=35)tiangTol(owG,cx,T.z0-p,T.H-SL+.05,0) // +.05: bawah dek = H + .05 - SL
 }catch(e){console.error('Flyover tol baru',e)}})();
 
 /* ===== GERBANG TOL (model gerbang_tol_pulomas.glb, tertanam base64 di bawah) =====
