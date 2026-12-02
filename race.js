@@ -132,7 +132,7 @@ const joy={x:0,y:0,id:null};
  ['touchstart','touchmove'].forEach(n=>el.addEventListener(n,e=>e.preventDefault(),{passive:false}));
  ['pointerup','pointercancel'].forEach(n=>el.addEventListener(n,e=>{if(joy.id===e.pointerId)joyReset()}))})();
 
-document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('#ov,#vehPaint,#fuelPanel,#cinGal')))e.preventDefault()},{passive:false});
+document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('#ov,#vehPaint,#fuelPanel,#cinGal,#apP,#cwP')))e.preventDefault()},{passive:false});
 
 // ---- efek suara UI ----
 let SFX=null;
