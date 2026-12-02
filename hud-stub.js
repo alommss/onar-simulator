@@ -4,41 +4,34 @@ window.hudApply=function(){};
    Dua model (folder models/): tembok_gp_raceway_20m.glb (muka bergambar "GP RACEWAY") dan tembok_polos_20m.glb.
    Ukuran tiap tembok 20 m x 3 m x 0,3 m. Dipasang berurutan lurus dari titik A ke titik B, urutan: GP, polos, GP, polos, ...
    Koordinat diambil dari kotak "X Z H" di game:  A = X 79,4 / Z -102,9   B = X 97,8 / Z -1123,8
-   JALUR TAMBAHAN (T.lain): daftar pasangan titik A->B lain, tiap jalur dipasang dengan cara yang sama (GP, polos, GP, ...).
-   Jalur 2: A = X 14,7 / Z -361,9  ->  B = X 10,2 / Z -529,9 (dipindah dari X 26,6 / Z -365,2 -> X 22,1 / Z -533,2; bentuk & panjang sama), muka menghadap TIMUR.
-   Tambah item {a:{x,z},b:{x,z},MUKA_BARAT:true/false} untuk jalur baru; MUKA_BARAT per jalur (kalau diisi) menggantikan MUKA_BARAT global.
    Ubah angka di bawah untuk menggeser. TEMBOK_GP.on=false untuk mematikan.
    MUKA_BARAT:true = muka bergambar menghadap ke barat (-X, ke arah jalan utama); false = menghadap timur (+X).
    Tabrakan: tiap tembok dimasukkan ke FENCE_RECTS (dibaca pillarWall di core.js), jadi motor & karakter tidak bisa menembus. TABRAK:false = tembus. */
-window.TEMBOK_GP={on:true,a:{x:79.4,z:-102.9},b:{x:97.8,z:-1123.8},lain:[{a:{x:14.7,z:-361.9},b:{x:10.2,z:-529.9},MUKA_BARAT:false}],panjang:20,y:.02,MUKA_BARAT:true,TABRAK:true,tebal:.3};
+window.TEMBOK_GP={on:true,a:{x:79.4,z:-102.9},b:{x:97.8,z:-1123.8},panjang:20,y:.02,MUKA_BARAT:true,TABRAK:true,tebal:.3};
 (function(){try{
  const T=window.TEMBOK_GP;if(!T.on)return;
  if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Tembok GP: game belum siap');return}
+ const dx=T.b.x-T.a.x,dz=T.b.z-T.a.z,L=Math.hypot(dx,dz),N=Math.max(1,Math.round(L/T.panjang)),seg=L/N;
+ const ux=dx/L,uz=dz/L;
+ const rotY=Math.atan2(-uz,ux)+(T.MUKA_BARAT?Math.PI:0); // sumbu panjang model (x lokal) searah garis A->B; muka (+z lokal) menghadap barat/timur
  const load=f=>chB64ToBuf(null,f).then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no)));
  const night=gl=>gl.scene.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
   if(m&&m.map){m.emissiveMap=m.map;m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=.38;m.needsUpdate=true} // malam: angkat sedikit supaya terbaca
   });o.frustumCulled=true});
- const jalur=[{a:T.a,b:T.b}].concat(T.lain||[]);
  Promise.all([load('tembok_gp_raceway_20m.glb'),load('tembok_polos_20m.glb')]).then(([gp,pl])=>{
   night(gp);night(pl);
   const G=new THREE.Group();G.name='tembok_gp';
   window.FENCE_RECTS=window.FENCE_RECTS||[];
-  jalur.forEach((J,k)=>{
-   const dx=J.b.x-J.a.x,dz=J.b.z-J.a.z,L=Math.hypot(dx,dz),N=Math.max(1,Math.round(L/T.panjang)),seg=L/N;
-   const ux=dx/L,uz=dz/L;
-   const barat=J.MUKA_BARAT!==undefined?J.MUKA_BARAT:T.MUKA_BARAT,rotY=Math.atan2(-uz,ux)+(barat?Math.PI:0); // sumbu panjang model (x lokal) searah garis A->B; muka (+z lokal) menghadap barat/timur
-   const hl=seg/2,ht=T.tebal/2+.05,c=Math.cos(rotY),s=Math.sin(rotY);
-   for(let i=0;i<N;i++){
-    const t=(i+.5)/N,cx=J.a.x+dx*t,cz=J.a.z+dz*t;
-    const m=(i%2===0?gp:pl).scene.clone(true); // geometri & tekstur dipakai bersama, hemat memori
-    m.position.set(cx,T.y,cz);m.rotation.y=rotY;m.scale.x=seg/20;G.add(m);
-    if(T.TABRAK){ // kotak tabrakan (sejajar sumbu) yang membungkus tembok miring tipis
-     const ex=Math.abs(c)*hl+Math.abs(s)*ht,ez=Math.abs(s)*hl+Math.abs(c)*ht;
-     window.FENCE_RECTS.push([cx-ex,cx+ex,cz-ez,cz+ez])}
-   }
-   console.log('Tembok GP jalur '+(k+1)+': '+N+' tembok, '+L.toFixed(1)+' m, tiap '+seg.toFixed(2)+' m');
-  });
-  owG.add(G);
+  const hl=seg/2,ht=T.tebal/2+.05,c=Math.cos(rotY),s=Math.sin(rotY);
+  for(let i=0;i<N;i++){
+   const t=(i+.5)/N,cx=T.a.x+dx*t,cz=T.a.z+dz*t;
+   const m=(i%2===0?gp:pl).scene.clone(true); // geometri & tekstur dipakai bersama, hemat memori
+   m.position.set(cx,T.y,cz);m.rotation.y=rotY;m.scale.x=seg/20;G.add(m);
+   if(T.TABRAK){ // kotak tabrakan (sejajar sumbu) yang membungkus tembok miring tipis
+    const ex=Math.abs(c)*hl+Math.abs(s)*ht,ez=Math.abs(s)*hl+Math.abs(c)*ht;
+    window.FENCE_RECTS.push([cx-ex,cx+ex,cz-ez,cz+ez])}
+  }
+  owG.add(G);console.log('Tembok GP: '+N+' tembok, '+L.toFixed(1)+' m, tiap '+seg.toFixed(2)+' m');
  }).catch(e=>console.error('Tembok GP',e));
 }catch(e){console.error('Tembok GP',e)}})();
 
@@ -78,3 +71,70 @@ window.PAGAR_LANJUT={on:true,y:.03,list:[{x:36.2,z0:-570.1,z1:-597.4},{x:26.2,z0
   owG.add(G);console.log('Pagar lanjutan: '+P.list.length+' pagar dipasang');
  }catch(e){console.error('Pagar lanjutan',e)}},e=>console.error('Pagar lanjutan gagal dimuat',e));
 }catch(e){console.error('Pagar lanjutan',e)}})();
+
+/* ===== TROTOAR KANAN (TRU, X 49,2): sambung yang terputus + putuskan di tempat baru =====
+   Gambar 2: celah lama Z -679,2 s/d -692,4 DISAMBUNG (dihapus dari daftar celah).
+   Gambar 3: celah baru dibuat di Z -865,5 s/d -893,2 (perkiraan dari tanda merah, +-1,5 m; motor & karakter bisa lewat/belok di situ).
+   TRU_GAPS_BARU = daftar celah [Z atas, Z bawah]. Ubah angkanya untuk menggeser/melebarkan, kosongkan [] kalau tidak mau ada celah. */
+window.TRU_GAPS_BARU=[[-865.5,-893.2]];
+(function(){try{
+ if(typeof TRU==='undefined'||typeof owG==='undefined'||typeof THREE==='undefined'){console.warn('Trotoar kanan: game belum siap');return}
+ TRU.gaps.length=0;window.TRU_GAPS_BARU.forEach(g=>TRU.gaps.push(g.slice())); // tabrakan & tinggi trotoar langsung ikut
+ const oldSG=TRU._sg;if(!oldSG){console.log('Trotoar kanan: celah diperbarui (trotoar belum terbangun, akan dibangun dengan celah baru)');return}
+ // trotoar sudah terbangun dengan celah lama -> bangun ulang tampilannya dari geometri & material yang sama
+ const grp=owG.children.find(o=>o.isGroup&&o.children.length&&o.children.every(c=>c.isInstancedMesh&&c.count===oldSG.length));
+ if(!grp){console.warn('Trotoar kanan: grup trotoar tidak ditemukan, tampilan belum diperbarui');return}
+ const ims=grp.children,bb=new THREE.Box3();
+ ims.forEach(m=>{m.geometry.computeBoundingBox();bb.union(m.geometry.boundingBox)});
+ const sx=bb.max.x-bb.min.x,sz=bb.max.z-bb.min.z,Lm=Math.max(sx,sz),alongX=sx>=sz,sy=TRU.h/Math.max(.01,bb.max.y-bb.min.y);
+ const len=TRU.z0-TRU.z1,n=Math.max(1,Math.round(len/Lm)),pitch=len/n,SG=[];
+ for(let i=0;i<n;i++){let parts=[[TRU.z0-pitch*i,TRU.z0-pitch*(i+1)]];
+  TRU.gaps.forEach(gp=>{const np=[];parts.forEach(([pa,pb])=>{if(pb>=gp[0]||pa<=gp[1]){np.push([pa,pb]);return}if(pa>gp[0])np.push([pa,gp[0]]);if(pb<gp[1])np.push([gp[1],pb])});parts=np});
+  parts.forEach(p=>{if(p[0]-p[1]>.05)SG.push(p)})}
+ const d=new THREE.Object3D(),G=new THREE.Group();d.rotation.y=alongX?Math.PI/2:0;
+ ims.forEach(o=>{const im=new THREE.InstancedMesh(o.geometry,o.material,SG.length);
+  SG.forEach((p,i)=>{const sl=(p[0]-p[1])/Lm;d.scale.set(alongX?sl:1,sy,alongX?1:sl);d.position.set(TRU.x,TRU.y,(p[0]+p[1])/2);d.updateMatrix();im.setMatrixAt(i,d.matrix)});
+  im.frustumCulled=false;G.add(im)});
+ owG.remove(grp);owG.add(G);TRU._sg=SG;
+ console.log('Trotoar kanan: '+SG.length+' potongan, celah: '+TRU.gaps.map(g=>g[0]+'..'+g[1]).join(' | '));
+}catch(e){console.error('Trotoar kanan',e)}})();
+
+/* ===== TROTOAR KIRI (NSW, X 14,85..18,9): disambung dari ujung lama (Z -534,7) sampai Z -1170 =====
+   Gambar 1: trotoar yang sama (3 baris pelat + bibir hitam-putih) dilanjutkan lurus ke arah -Z sampai ujung jalan tol (sama dengan ujung trotoar kanan).
+   NSW_EXT.z1 = ujung akhir (ubah kalau mau lebih pendek). NSW_EXT.on=false untuk mematikan. */
+window.NSW_EXT={on:true,z0:-534.7,z1:-1170};
+(function(){try{
+ const E=window.NSW_EXT;if(!E.on)return;
+ if(typeof NSW==='undefined'||typeof owG==='undefined'||typeof THREE==='undefined'){console.warn('Trotoar kiri: game belum siap');return}
+ if(NSW.segs.some(q=>Math.abs(q[0]-E.z0)<.01&&Math.abs(q[1]-E.z1)<.01))return;
+ const L=NSW.x0,R=NSW.x1,EW=.118,NR=3,w=(R-EW-L)/NR,sz=w/1.2;
+ const tilesOf=segs=>{const t=[];segs.forEach(q=>{const len=q[0]-q[1],n=Math.max(1,Math.round(len/2)),Lt=len/n;for(let i=0;i<n;i++)t.push([q[0]-i*Lt+Lt/2,Lt/2])});return t};
+ const old=tilesOf(NSW.segs),nw=tilesOf([[E.z0,E.z1]]);
+ const ims=owG.children.filter(o=>o.isInstancedMesh),mt=new THREE.Matrix4();
+ const px=im=>{im.getMatrixAt(0,mt);return mt.elements[12]};
+ const stone=ims.find(o=>o.count===old.length*NR&&Math.abs(px(o)-(R-EW+.26*sz))<.01);
+ const edge=ims.find(o=>o.count===old.length&&Math.abs(px(o)-(R+.142))<.01);
+ if(stone){ // trotoar kiri sudah terbangun -> tambah potongan baru (geometri & material sama)
+  const d=new THREE.Object3D();d.rotation.y=Math.PI/2;
+  const im0=new THREE.InstancedMesh(stone.geometry,stone.material,nw.length*NR);let k=0;
+  nw.forEach(t=>{for(let r=0;r<NR;r++){d.position.set(R-EW-r*w+.26*sz,NSW.y,t[0]);d.scale.set(t[1],1,sz);d.updateMatrix();im0.setMatrixAt(k++,d.matrix)}});
+  im0.frustumCulled=false;owG.add(im0);
+  if(edge){const im1=new THREE.InstancedMesh(edge.geometry,edge.material,nw.length);
+   nw.forEach((t,i)=>{d.position.set(R+.142,NSW.y,t[0]);d.scale.set(t[1],1,1);d.updateMatrix();im1.setMatrixAt(i,d.matrix)});
+   im1.frustumCulled=false;owG.add(im1)}
+ }
+ NSW.segs.push([E.z0,E.z1]); // kalau belum terbangun, pembangun aslinya ikut memakai potongan ini; tinggi trotoar (nswH) juga ikut
+ try{GRD.cache.clear()}catch(e){}
+ console.log('Trotoar kiri: '+(stone?'disambung '+nw.length+' ubin':'segmen ditambahkan (belum terbangun)')+', Z '+E.z0+' s/d '+E.z1);
+}catch(e){console.error('Trotoar kiri',e)}})();
+
+/* ===== HAPUS SEMUA POHON DI KAWASAN GP (spawn / jalan masuk) =====
+   Pohon di area ini dibuat openworld.js lewat tree(): 5 pohon kiri + 3 kanan + 2 baris (kiri X -36, kanan X 36) = semua obyek LOD langsung di grup GP (window.GPG).
+   Pohon di tempat lain (jalan layang / tol) tidak disentuh. HAPUS_POHON.on=false untuk mengembalikan. */
+window.HAPUS_POHON={on:true};
+(function(){try{
+ if(!HAPUS_POHON.on)return;
+ const G=window.GPG;if(!G){console.warn('Hapus pohon: kawasan GP belum siap');return}
+ const t=G.children.filter(o=>o.isLOD);t.forEach(o=>G.remove(o));
+ console.log('Hapus pohon: '+t.length+' pohon di kawasan GP dihapus');
+}catch(e){console.error('Hapus pohon',e)}})();
