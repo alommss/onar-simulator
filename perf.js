@@ -162,3 +162,53 @@ loop=function(n){
   scan();
  }
 })();
+
+/* ===== HAPUS SEMUA MARKA GARIS KUNING DI JALAN =====
+   Sumber garis kuning di game (semua digambar lewat canvas/warna, bukan file model):
+   - owT   : tekstur jalan dasar 512 px (ubin 80 m) -> garis tengah putus-putus kuning (#d8c050). Ini yang paling banyak.
+   - yel   : kanvas 8x8 kuning polos -> garis kuning putus-putus baru di ruas jalan yang dipersempit.
+   - LKR   : tekstur jalan lebar sisi kiri 256 px -> garis tengah kuning ganda (#d9b020).
+   - yl    : plat "garis kuning melintang" di depan Green Pramuka (warna 0xb89418) -> disembunyikan.
+   Piksel kuning diganti warna aspal (#202127, sama seperti aspal sekitarnya; shader aspal foto ikut menutupinya).
+   TIDAK disentuh: jalur pemandu kuning di trotoar dan kerb belang kuning-hitam di tepi jalan (bukan marka jalan).
+   Matikan sebelum game mulai: GARIS_KUNING.hapus=false. */
+(function(){
+ 'use strict';
+ if(typeof document==='undefined')return;
+ const G=window.GARIS_KUNING={hapus:true,n:0};
+ const ASPH=[32,33,39];
+ const yellow=(d,i)=>d[i]>170&&d[i+1]>130&&d[i+2]<115&&d[i]-d[i+2]>85;
+ function clean(c){ /* ganti piksel kuning -> aspal; return jumlah piksel diganti */
+  const W=c.width,H=c.height,g=c.getContext('2d'),im=g.getImageData(0,0,W,H),d=im.data;let n=0;
+  for(let i=0;i<d.length;i+=4){if(yellow(d,i)){const k=(Math.random()*8-4)|0;d[i]=ASPH[0]+k;d[i+1]=ASPH[1]+k;d[i+2]=ASPH[2]+k;n++}}
+  if(n)g.putImageData(im,0,0);return n}
+ const px=(c,x,y)=>{const d=c.getContext('2d').getImageData(x,y,1,1).data;return yellow(d,0)};
+ const done=new WeakSet();
+ function fixTex(t){
+  if(!t||!t.image||done.has(t.image))return;const c=t.image;
+  if(!c.getContext||!c.width)return;
+  let ok=false;
+  try{
+   if(c.width===8&&c.height===8)ok=px(c,4,4);                                     /* yel */
+   else if(c.width===256&&c.height===256)ok=px(c,100,125)&&px(c,100,131)&&!px(c,100,100); /* tekstur LKR */
+  }catch(e){return}
+  done.add(c);
+  if(ok){try{const n=clean(c);if(n){G.n+=n;t.needsUpdate=true}}catch(e){console.error('garis kuning',e)}}}
+ function fixOwT(){
+  try{if(typeof owT==='undefined'||!owT||!owT.image||done.has(owT.image))return;
+   done.add(owT.image);const n=clean(owT.image);if(n){G.n+=n;owT.needsUpdate=true}}catch(e){console.error('garis kuning owT',e)}}
+ function sweep(){
+  if(!G.hapus)return;
+  fixOwT();
+  try{scene.traverse(o=>{
+   if(!o.isMesh||!o.material)return;
+   const ms=[].concat(o.material);
+   for(let i=0;i<ms.length;i++){const m=ms[i];if(!m)continue;
+    if(m.map)fixTex(m.map);
+    if(m.color&&m.color.getHex()===0xb89418&&o.visible&&o.geometry&&o.geometry.type==='PlaneGeometry'){o.visible=false;G.n++}}})}
+  catch(e){console.error('garis kuning sweep',e)}}
+ let t=0;
+ const iv=setInterval(()=>{
+  if(typeof scene!=='undefined'&&scene){sweep();if(++t>=20)clearInterval(iv)}
+  else if(++t>100)clearInterval(iv)},1500);
+})();
