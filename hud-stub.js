@@ -218,8 +218,8 @@ window.GAPURA={on:true,x:-21,y:0,z:0,rot:Math.PI/2,glow:4,signGlow:.85,TABRAK:tr
    CARA "KUNCI" POSISI: atur gedung di game -> ketuk "📋 SALIN SEMUA" -> kirim teksnya ke Claude -> ditempel ke `daftar` & `editor:false`.
    Dengan editor:false panel/tombol tidak ada dan gedung selalu tampil persis sesuai `daftar` (data HP diabaikan).
    Muka depan model (+z: lobby & lampu). TABRAK:true = dinding menabrak (FENCE_RECTS). on:false untuk mematikan semua. */
-window.APART_BARU={on:true,editor:true,file:'gedung_apartemen_40x80m_kecil.glb',y:.02,hadap:null,glow:.25,TABRAK:true,
- daftar:[{x:-40.2,z:-30.1,yaw:null,w:{dinding:null,aksen:null,kaca:null}}]};
+window.APART_BARU={on:true,editor:false,file:'gedung_apartemen_40x80m_kecil.glb',y:.02,hadap:null,glow:.25,TABRAK:true,
+ daftar:[{x:-80.68,z:-26.03,yaw:-1.4,w:{dinding:null,aksen:'#ff0080',kaca:null}},{x:-152.7,z:-28.91,yaw:-1.4,w:{dinding:null,aksen:'#0000ff',kaca:null}},{x:-242.71,z:-29.78,yaw:-1.4,w:{dinding:null,aksen:'#00ff00',kaca:null}},{x:-78.44,z:74.6,yaw:88.6,w:{dinding:null,aksen:'#ff9d00',kaca:null}},{x:-153.5,z:67.91,yaw:178.6,w:{dinding:null,aksen:'#00ffdd',kaca:null}},{x:-243.49,z:66.78,yaw:178.6,w:{dinding:null,aksen:'#5100ff',kaca:null}}]}; /* DIKUNCI dari hasil editor user; editor:true untuk mengaktifkan panel lagi */
 (function(){try{
  const A=window.APART_BARU;if(!A.on)return;
  if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Apartemen baru: game belum siap');return}
