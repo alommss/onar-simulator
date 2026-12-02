@@ -634,7 +634,7 @@ function droneCam(dt){
 function lkrIn(x,z,m){const L=LKR;m=m||0;return x<=L.x0+m&&x>=L.x0-L.len-m&&Math.abs(z-L.z)<=L.w/2+m}
 function lkrH(x,z){return lkrIn(x,z,0)?LKR.y:null}
 function mkBlock(bi,bj){const g=new THREE.Group();g.position.set(bi*80,0,bj*80);
- [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{const px=sx*17,pz=sz*17;if((bi*80+px>0&&bi*80+px<110&&bj*80+pz<-515&&bj*80+pz>-1250)||(LKR.clear&&lkrIn(bi*80+px,bj*80+pz,1.5))||(bi*80+px<10&&bj*80+pz<LFT_Z0)||(bi*80+px>-37&&bi*80+px<21&&bj*80+pz>-362&&bj*80+pz<-298))return;add(new THREE.Mesh(pG,pM),px,3.6,pz,g);add(new THREE.Mesh(lG,lM),px,7.2,pz,g);const sp=new THREE.Sprite(sprM);sp.scale.set(6,6,1);sp.position.set(px,7.2,pz);g.add(sp)});
+ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{const px=sx*17,pz=sz*17;if((bi*80+px>0&&bi*80+px<110&&bj*80+pz<-515&&bj*80+pz>-1250)||(LKR.clear&&lkrIn(bi*80+px,bj*80+pz,1.5))||(bi*80+px<10&&bj*80+pz<LFT_Z0)||(bi*80+px>-37&&bi*80+px<21&&bj*80+pz>-362&&bj*80+pz<-298))return;/* lampu jalan dihapus (permintaan) */});
  owG.add(g);return g}
 function updBlocks(){const T=DR.on?DR:(ow.foot?wk:ow),ci=Math.round(T.x/80),cj=Math.round(T.z/80);
  if(updBlocks.ci===ci&&updBlocks.cj===cj&&updBlocks.n===blocks.size)return;updBlocks.ci=ci;updBlocks.cj=cj;

@@ -14,10 +14,7 @@ add(new THREE.Mesh(bx(17,1,.3),std('#111')),0,5.5,-DIST);add(label('FINISH 500 M
 for(let d=100;d<=400;d+=100)add(label(d+' m',1.6,.8,'#111','#fff'),-7.4,1.4,-d);
 // lampu jalan
 const pG=new THREE.CylinderGeometry(.08,.11,7.2,8),pM=std('#4a4a50',.5,.6),aG=bx(1.8,.08,.08),lG=new THREE.SphereGeometry(.2,8,8),lM=bas('#fff3c4'),sprM=glowM(0xffb060),plG=new THREE.PlaneGeometry(9,13);
-for(let k=-1;k<22;k++)[-1,1].forEach(sd=>{const z=-k*30-(sd>0?15:0),g=new THREE.Group();g.position.set(sd*9.6,0,z);scene.add(g);
- add(new THREE.Mesh(pG,pM),0,3.6,0,g);add(new THREE.Mesh(aG,pM),-sd*.9,7.2,0,g);add(new THREE.Mesh(lG,lM),-sd*1.8,7.15,0,g);
- const sp=new THREE.Sprite(sprM);sp.scale.set(6,6,1);sp.position.set(-sd*1.8,7.15,0);g.add(sp);
- const p=add(new THREE.Mesh(plG,poolM),-sd*3.4,.04,0,g);p.rotation.x=-Math.PI/2})
+// lampu jalan dihapus (permintaan)
 // bangunan, tembok, pohon
 const bm=['#2c2c33','#383029','#24303a'].map(c=>std(c,.9)),shut=std('#15161a',.5,.4),tube=bas('#cfe8ff'),wm=std('#4d4d52',.95),trk=std('#3a2a1c'),crn=std('#1f4426',.9),crn2=std('#355f33',.9);
 // kerucut

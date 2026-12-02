@@ -80,11 +80,8 @@ flat(120,1.3,mbas({color:0x77746d}),0,.075,34.2);
   box(GPE+60,.22,.782,[sdM,sdM,pvM,sdM,sdM,sdM],(GPE-60)/2,.11,30.791);
  }).catch(e=>console.error('TROTOAR GLB',e));
  window.GP_POLES=[];
- [-45,-15,15,45].forEach(x=>{add(new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,8,10),poM),x,4,34.2,GP);
-  add(new THREE.Mesh(new THREE.BoxGeometry(.1,.1,2.6),poM),x,8,35.4,GP);
-  add(new THREE.Mesh(new THREE.BoxGeometry(.5,.12,.9),lhM),x,7.93,36.5,GP);
-  const sp=new THREE.Sprite(sprM);sp.scale.set(7,7,1);sp.position.set(x,7.8,36.5);GP.add(sp);
-  window.GP_POLES.push([-20+34.2,-x])})}
+ // lampu jalan trotoar dihapus (permintaan)
+}
 /* Model tenda: "TENDA+3X3 FACIA POLOS" oleh eventdesignws (CC BY 4.0) - https://sketchfab.com/3d-models/tenda3x3-facia-polos-f10d4d3444aa43199469951e16f7608b
    File GLB asli, byte tidak diubah/dikompres. sha256=06de25a443b2ea169cdc88f40124154c0c951972f54235a287cf1251e531749e . Dimuat sekali, lalu dipasang di beberapa tempat. */
 const TENT_GLB_B64=(typeof __BIG!=='undefined'?__BIG:[])[4];
@@ -274,10 +271,7 @@ for(let i=0;i<15;i++){tree(-36,-14-i*10,8,4.2,300+i,'#2f7234',5);tree(36,-24-i*1
 {tentPlace(GP,37,0,21,-.08);
  const sp=new THREE.Sprite(sprM);sp.scale.set(5,5,1);sp.position.set(37,2.4,21);GP.add(sp);
  const pl_=new THREE.Mesh(new THREE.PlaneGeometry(9,9),poolM);pl_.rotation.x=-Math.PI/2;pl_.position.set(37,.13,21);GP.add(pl_)}
-// ---------- lampu jalan ----------
-{const lampH=mstd('#3a3d44',.7),headM=mbas({color:0xfff0c4});
- [[-37,4],[37,4],[-22,26],[22,26]].concat(Array.from({length:12},(_,i)=>[-37,-16-i*12]),Array.from({length:12},(_,i)=>[37,-22-i*12])).filter(q=>!(q[0]===37&&q[1]===4)).forEach(([x,z])=>{box(.22,9,.22,lampH,x,4.5,z);const a=box(2.2,.18,.18,lampH,x+(x>0?-1:1)*1.0,9,z);add(new THREE.Mesh(new THREE.SphereGeometry(.32,8,8),headM),x+(x>0?-2:2)*1.0,8.85,z,GP);
-  const sp=new THREE.Sprite(sprM);sp.scale.set(7,7,1);sp.position.set(x+(x>0?-2:2)*1.0,8.85,z);GP.add(sp);const p=new THREE.Mesh(new THREE.PlaneGeometry(13,13),poolM);p.rotation.x=-Math.PI/2;p.position.set(x+(x>0?-2:2)*1.0,.12,z);GP.add(p)})}
+// ---------- lampu jalan: dihapus (permintaan) ----------
 }catch(e){console.error('GPC',e)}})();
 
 
@@ -402,8 +396,7 @@ const tG=new THREE.CylinderGeometry(.15,.2,2.4,6),cG=new THREE.SphereGeometry(1.
 const ds=[];for(let d=10;d<6022;d+=(d<460?40:80))ds.push(d);
 const mkI=(g,m,f)=>{const im=new THREE.InstancedMesh(g,m,ds.length);ds.forEach((d,i)=>{f(O3.position,d);O3.rotation.set(0,0,0);O3.updateMatrix();im.setMatrixAt(i,O3.matrix)});G.add(im)};
 if(window.treeBatch)treeBatch(G,ds.map(d=>[14.8,.15,-d,5.8+(d*37%11)/11*1.4,(d*2.399)%6.283]));else{mkI(tG,tM,(o,d)=>o.set(14.8,1.4,-d));mkI(cG,lM2,(o,d)=>o.set(14.8,3.6,-d));}
-mkI(pG,pM,(o,d)=>o.set(12,3.8,-(d+20)));mkI(aG,pM,(o,d)=>o.set(11.1,7.4,-(d+20)));mkI(lG,lM,(o,d)=>o.set(10.2,7.35,-(d+20)));
-ds.filter(d=>d<460).forEach(d=>{const sp=new THREE.Sprite(sprM);sp.scale.set(6,6,1);sp.position.set(10.2,7.35,-(d+20));G.add(sp)});
+// lampu jalan raya dihapus (permintaan)
 // jalan layang di sisi kiri + pilar bermural
 const cL=std('#33353a',.9),tL=std('#222328',.5,.2);cL.fog=tL.fog=false;const sM=[cL,cL,tL,cL,cL,cL];
 const TS=-340,TE=RD.D2; // ujung belakang (TS, negatif = mundur ke arah Green Pramuka) dan ujung depan (TE) jalan layang kiri, dalam m dari titik awal RD
@@ -644,15 +637,7 @@ const rt=ctex(256,256,(g,W,H)=>{g.fillStyle='#202127';g.fillRect(0,0,W,H);
  g.fillStyle='#d9b020';g.fillRect(0,124,W,2);g.fillRect(0,130,W,2)},len/12,1);
 const rm=new THREE.MeshStandardMaterial({map:rt,roughness:.35,metalness:.2});rm.polygonOffset=true;rm.polygonOffsetFactor=-4;rm.polygonOffsetUnits=-4;
 const road=new THREE.Mesh(new THREE.PlaneGeometry(len,w),rm);road.rotation.x=-Math.PI/2;road.position.set(cx,L.y,L.z);owG.add(road);
-// lampu jalan di kedua sisi, tiap 30 m, melengkung ke arah jalan (tiang bisa ditabrak)
-for(let k=0;k<Math.floor((len-14)/30)+1;k++)[-1,1].forEach(sd=>{
- const px=L.x0-14-k*30,pz=L.z+sd*(w/2+1.4),g=new THREE.Group();g.position.set(px,0,pz);owG.add(g);
- add(new THREE.Mesh(pG,pM),0,3.6,0,g);
- const arm=add(new THREE.Mesh(aG,pM),0,7.2,-sd*.9,g);arm.rotation.y=Math.PI/2;
- add(new THREE.Mesh(lG,lM),0,7.15,-sd*1.8,g);
- const sp=new THREE.Sprite(sprM);sp.scale.set(6,6,1);sp.position.set(0,7.15,-sd*1.8);g.add(sp);
- const p=add(new THREE.Mesh(plG,poolM),0,L.y+.1,-sd*3.4,g);p.rotation.x=-Math.PI/2;
- (window.GP_POLES=window.GP_POLES||[]).push([px,pz])});
+// lampu jalan di kedua sisi dihapus (permintaan)
 // bersihkan apa pun (gedung, pohon, tembok, pagar tanaman, tiang) yang ketimpa jalan; lantai/trotoar rendah dibiarkan
 if(L.clear&&window.GPG){const G=window.GPG;G.updateMatrixWorld(true);const bb=new THREE.Box3(),xa=L.x0-len-.5,xb=L.x0+.5,za=L.z-w/2-.5,zb=L.z+w/2+.5;
  G.children.slice().forEach(ch=>{if(ch.isLight)return;bb.setFromObject(ch);if(bb.isEmpty()||bb.max.y<.3)return;
