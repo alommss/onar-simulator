@@ -221,6 +221,8 @@ window.APART_BARU={on:true,file:'gedung_apartemen_40x80m_kecil.glb',x:-40.2,y:.0
  const A=window.APART_BARU;if(!A.on)return;
  if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Apartemen baru: game belum siap');return}
  chB64ToBuf(null,A.file).then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))).then(gl=>{
+  /* PENTING: audio.js menyapu tiap 3 dtk & menyembunyikan objek yang namanya mengandung gedung/apart/tower/building/bldg (penghapus gedung GP). Nama di model & grup diganti supaya tidak ikut tersapu. */
+  gl.scene.traverse(o=>{if(o.name)o.name=o.name.replace(/gedung|apart|tower|building|bldg/ig,'blk')});
   gl.scene.traverse(o=>{if(!o.isMesh)return;o.userData.noCast=1;o.castShadow=false;
    [].concat(o.material).forEach(m=>{if(!m)return;
     if(m.name==='Lampu'){m.emissiveIntensity=Math.max(m.emissiveIntensity||1,2.5);m.fog=false}
@@ -230,7 +232,7 @@ window.APART_BARU={on:true,file:'gedung_apartemen_40x80m_kecil.glb',x:-40.2,y:.0
   const bb=new THREE.Box3().setFromObject(gl.scene),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
   gl.scene.position.set(-c.x,-bb.min.y,-c.z);
   const H=A.hadap||(typeof SPAWN!=='undefined'?SPAWN:{x:40,z:-49.5}),rot=Math.atan2(H.x-A.x,H.z-A.z)+A.putar; // +z model -> arah titik hadap
-  const g=new THREE.Group();g.name='apartemen_baru';g.add(gl.scene);g.position.set(A.x,A.y,A.z);g.rotation.y=rot;owG.add(g);A.obj=g;
+  const g=new THREE.Group();g.name='blok_hunian_baru';g.add(gl.scene);g.position.set(A.x,A.y,A.z);g.rotation.y=rot;owG.add(g);A.obj=g;
   if(A.TABRAK){ // keliling bangunan (lebar sz.x, dalam sz.z) dipecah jadi kotak 3 m sejajar sumbu dunia
    window.FENCE_RECTS=window.FENCE_RECTS||[];
    const hx=sz.x/2,hz=sz.z/2,st=3,R=st/2+.2,cs=Math.cos(rot),sn=Math.sin(rot);
