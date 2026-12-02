@@ -150,3 +150,29 @@ window.RUMPUT_FIX={on:true,f:-1,u:-1};
  gG.polygonOffset=true;gG.polygonOffsetFactor=RUMPUT_FIX.f;gG.polygonOffsetUnits=RUMPUT_FIX.u;gG.needsUpdate=true;
  console.log('Perbaikan rumput: offset rumput '+RUMPUT_FIX.f+' (aspal '+(typeof gA!=='undefined'&&gA?gA.polygonOffsetFactor:'?')+')');
 }catch(e){console.error('Perbaikan rumput',e)}})();
+
+/* ===== HAPUS AREA GREEN PRAMUKA -> LAHAN KOSONG =====
+   Seluruh grup Green Pramuka (window.GPG: jalan masuk, plaza, rumput, trotoar, pembatas, kerucut, lampu, dll.) dilepas dari dunia.
+   Sisanya: tanah kosong rata (tekstur aspal yang sama dengan sekitarnya; aspal:false = tanah gelap polos), tanpa tabrakan & tanpa tinggi trotoar.
+   Kotak yang dibersihkan: X -180..15, Z -75,4..92 (sisi kiri titik spawn). Jalan lebar kiri (LKR, Z -51..-75) dan jalan layang tidak disentuh.
+   LAHAN_GP.on=false (sebelum game dibuka) untuk mengembalikan Green Pramuka seperti semula. */
+window.LAHAN_GP={on:true,x0:-180,x1:15,z0:-75.4,z1:92,aspal:true};
+(function(){try{
+ const L=window.LAHAN_GP;if(!L.on)return;
+ if(typeof owG==='undefined'||!window.GPG||typeof THREE==='undefined'||typeof ctex!=='function'){console.warn('Lahan kosong GP: game belum siap');return}
+ const inGP=(x,z)=>x>=L.x0&&x<=L.x1&&z>=-92&&z<=L.z1;
+ owG.remove(window.GPG); // 1) lepas semua yang ada di Green Pramuka
+ const A=window.GP_POLES=window.GP_POLES||[]; // 2) tiang lampu GP tidak lagi menabrak (termasuk yang didaftarkan belakangan)
+ for(let i=A.length-1;i>=0;i--)if(inGP(A[i][0],A[i][1]))A.splice(i,1);
+ A.push=function(){for(let i=0;i<arguments.length;i++){const q=arguments[i];if(!(q&&inGP(q[0],q[1])))Array.prototype.push.call(this,q)}return this.length};
+ // 3) tinggi tanah: tanpa tanjakan trotoar / aspal / plaza / rumput GP (penyedia tinggi lain tetap dipakai)
+ window.gpcH0=function(x,z){const spr=sprH(x,z);if(spr!=null)return spr;const tru=window.truH?window.truH(x,z):null;if(tru!=null)return tru;const nsw=nswH(x,z);if(nsw!=null)return nsw;const sw=trotH(x,z);if(sw!=null)return sw;const rh=roadH(x,z);if(rh!=null)return rh;const lk=lkrH(x,z);if(lk!=null)return lk;return 0};
+ // 4) tutup tanah dasar (pola jalan kotak-kotak bawaan dunia) dengan lahan kosong rata
+ const W=L.x1-L.x0,D=L.z1-L.z0;
+ const tex=L.aspal?ctex(512,512,(g,w,h)=>{g.fillStyle='#202127';g.fillRect(0,0,w,h);sgrain(g,w,h,2200,.05)},W/80,D/80)
+                  :ctex(512,512,(g,w,h)=>{g.fillStyle='#17181c';g.fillRect(0,0,w,h);sgrain(g,w,h,2200,.05)},W/80,D/80);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(W,D),new THREE.MeshStandardMaterial({map:tex,roughness:.35,metalness:.2,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+ m.rotation.x=-Math.PI/2;m.position.set((L.x0+L.x1)/2,.012,(L.z0+L.z1)/2);m.name='lahan_kosong_gp';owG.add(m);
+ try{GRD.n=-1;GRD.cache.clear()}catch(e){}
+ console.log('Lahan kosong GP: Green Pramuka dihapus, tanah kosong X '+L.x0+'..'+L.x1+' Z '+L.z0+'..'+L.z1);
+}catch(e){console.error('Lahan kosong GP',e)}})();
