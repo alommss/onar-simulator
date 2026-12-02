@@ -213,89 +213,118 @@ window.GAPURA={on:true,x:-21,y:0,z:0,rot:Math.PI/2,glow:4,signGlow:.85,TABRAK:tr
 }catch(e){console.error('Gapura',e)}})();
 
 /* ===== APARTEMEN BARU (model: models/gedung_apartemen_40x80m_kecil.glb, 40 m x 33,6 m, tinggi 80 m) =====
-   Posisi awal X -40,2 / Z -30,1 (titik tengah bangunan, kaki di tanah). Muka depan (+z model: lobby & lampu) menghadap titik spawn.
-   EDITOR DI GAME: tombol "🏢 GEDUNG" di toolbar kanan atas -> geser X/Z, putar, ganti warna dinding / aksen / kaca. Tersimpan otomatis di HP (localStorage 'onarApart').
-   Tombol "📋 SALIN" menyalin angka posisi/putaran/warna (kirim ke chat kalau mau dijadikan nilai bawaan di kode).
-   hadap = titik yang dihadapi (default: SPAWN). putar = tambahan putaran (radian) untuk nilai bawaan. TABRAK:true = dinding menabrak (FENCE_RECTS). on:false untuk mematikan. */
-window.APART_BARU={on:true,file:'gedung_apartemen_40x80m_kecil.glb',x:-40.2,y:.02,z:-30.1,hadap:null,putar:0,glow:.25,TABRAK:true,
- warna:{dinding:null,aksen:null,kaca:null}}; /* warna bawaan (hex '#rrggbb'); null = warna asli model */
+   DAFTAR GEDUNG = `daftar` di bawah (tiap item: x, z = titik tengah; yaw = putaran derajat, null = menghadap spawn; w = warna dinding/aksen/kaca '#rrggbb' atau null = asli).
+   EDITOR DI GAME (editor:true): tombol "🏢 GEDUNG" di toolbar -> pilih gedung, geser X/Z, putar, ganti warna, DUPLIKAT, HAPUS. Tersimpan otomatis di HP (localStorage 'onarApart2').
+   CARA "KUNCI" POSISI: atur gedung di game -> ketuk "📋 SALIN SEMUA" -> kirim teksnya ke Claude -> ditempel ke `daftar` & `editor:false`.
+   Dengan editor:false panel/tombol tidak ada dan gedung selalu tampil persis sesuai `daftar` (data HP diabaikan).
+   Muka depan model (+z: lobby & lampu). TABRAK:true = dinding menabrak (FENCE_RECTS). on:false untuk mematikan semua. */
+window.APART_BARU={on:true,editor:true,file:'gedung_apartemen_40x80m_kecil.glb',y:.02,hadap:null,glow:.25,TABRAK:true,
+ daftar:[{x:-40.2,z:-30.1,yaw:null,w:{dinding:null,aksen:null,kaca:null}}]};
 (function(){try{
  const A=window.APART_BARU;if(!A.on)return;
  if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Apartemen baru: game belum siap');return}
- const KEY='onarApart',D2R=Math.PI/180;
+ const KEY='onarApart2',D2R=Math.PI/180,GR={dinding:['DindingPutih'],aksen:['AksenMerah'],kaca:['Kaca','KacaLobby']};
  const toast=t=>{try{camToast(t)}catch(e){}};
+ const H=()=>A.hadap||(typeof SPAWN!=='undefined'?SPAWN:{x:40,z:-49.5});
+ const clone=o=>JSON.parse(JSON.stringify(o));
+ const faceYaw=(x,z)=>Math.atan2(H().x-x,H().z-z)/D2R; // +z model -> arah titik hadap
+ const fill=sp=>({x:+sp.x,z:+sp.z,yaw:(sp.yaw==null||!isFinite(sp.yaw))?faceYaw(+sp.x,+sp.z):+sp.yaw,w:Object.assign({dinding:null,aksen:null,kaca:null},sp.w||{})});
  chB64ToBuf(null,A.file).then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))).then(gl=>{
   /* PENTING: audio.js menyapu tiap 3 dtk & menyembunyikan objek yang namanya mengandung gedung/apart/tower/building/bldg (penghapus gedung GP). Nama di model & grup diganti supaya tidak ikut tersapu. */
   gl.scene.traverse(o=>{if(o.name)o.name=o.name.replace(/gedung|apart|tower|building|bldg/ig,'blk')});
-  const GR={dinding:['DindingPutih'],aksen:['AksenMerah'],kaca:['Kaca','KacaLobby']},mats={dinding:[],aksen:[],kaca:[]},orig={};
+  const orig={};
   gl.scene.traverse(o=>{if(!o.isMesh)return;o.userData.noCast=1;o.castShadow=false;
    [].concat(o.material).forEach(m=>{if(!m)return;
     if(m.name==='Lampu'){m.emissiveIntensity=Math.max(m.emissiveIntensity||1,2.5);m.fog=false}
     else if(!/^Kaca/.test(m.name||'')&&m.color){m.emissive=m.color.clone().multiplyScalar(A.glow)} /* malam: angkat sedikit supaya dinding terbaca */
-    for(const k in GR)if(GR[k].indexOf(m.name)>=0&&mats[k].indexOf(m)<0){mats[k].push(m);if(!orig[k])orig[k]='#'+m.color.getHexString()}
+    for(const k in GR)if(GR[k].indexOf(m.name)>=0&&!orig[k])orig[k]='#'+m.color.getHexString();
     m.needsUpdate=true})});
-  const setCol=(k,hex)=>{const c=hex||orig[k];if(!c)return;mats[k].forEach(m=>{m.color.set(c);if(m.emissive&&!/^Kaca/.test(m.name))m.emissive.copy(m.color).multiplyScalar(A.glow);m.needsUpdate=true})};
   gl.scene.updateMatrixWorld(true);
   const bb=new THREE.Box3().setFromObject(gl.scene),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
   gl.scene.position.set(-c.x,-bb.min.y,-c.z);
-  const H=A.hadap||(typeof SPAWN!=='undefined'?SPAWN:{x:40,z:-49.5});
-  const defYaw=(Math.atan2(H.x-A.x,H.z-A.z)+A.putar)/D2R; // +z model -> arah titik hadap
-  const def={x:A.x,z:A.z,yaw:defYaw,w:{dinding:A.warna.dinding,aksen:A.warna.aksen,kaca:A.warna.kaca}};
-  let S=JSON.parse(JSON.stringify(def));
-  try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&isFinite(j.x)&&isFinite(j.z)&&isFinite(j.yaw)){S.x=+j.x;S.z=+j.z;S.yaw=+j.yaw;if(j.w)Object.assign(S.w,j.w)}}catch(e){}
-  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-  const g=new THREE.Group();g.name='blok_hunian_baru';g.add(gl.scene);owG.add(g);A.obj=g;
-  /* tabrakan: keliling bangunan dipecah jadi kotak 3 m (sejajar sumbu dunia); angkanya ditimpa ulang tiap gedung digeser/diputar */
-  const hx=sz.x/2,hz=sz.z/2,st=3,R=st/2+.2,loc=[],rects=[];
-  if(A.TABRAK){window.FENCE_RECTS=window.FENCE_RECTS||[];
-   for(let u=-hx+st/2;u<hx;u+=st){loc.push([u,-hz+.5]);loc.push([u,hz-.5])}
-   for(let v=-hz+st/2+st;v<hz-st;v+=st){loc.push([-hx+.5,v]);loc.push([hx-.5,v])}
-   loc.forEach(()=>{const r=[0,0,0,0];rects.push(r);window.FENCE_RECTS.push(r)})}
-  const place=()=>{const rot=S.yaw*D2R,cs=Math.cos(rot),sn=Math.sin(rot);
-   g.position.set(S.x,A.y,S.z);g.rotation.y=rot;
-   loc.forEach((q,i)=>{const X=S.x+q[0]*cs+q[1]*sn,Z=S.z-q[0]*sn+q[1]*cs,r=rects[i];r[0]=X-R;r[1]=X+R;r[2]=Z-R;r[3]=Z+R})};
-  place();for(const k in mats)setCol(k,S.w[k]);
-  console.log('Apartemen baru dipasang di X '+S.x+' Z '+S.z+', hadap '+S.yaw.toFixed(1)+'° (model '+sz.x.toFixed(1)+' x '+sz.y.toFixed(1)+' x '+sz.z.toFixed(1)+' m)');
+  /* titik tabrakan: keliling bangunan dipecah jadi kotak 3 m (sejajar sumbu dunia); angkanya ditimpa ulang tiap gedung digeser/diputar */
+  const hx=sz.x/2,hz=sz.z/2,st=3,R=st/2+.2,loc=[];
+  for(let u=-hx+st/2;u<hx;u+=st){loc.push([u,-hz+.5]);loc.push([u,hz-.5])}
+  for(let v=-hz+st/2+st;v<hz-st;v+=st){loc.push([-hx+.5,v]);loc.push([hx-.5,v])}
+  const recs=[];
+  function make(sp){
+   const s=fill(sp),root=gl.scene.clone(true),mats={dinding:[],aksen:[],kaca:[]},cache=new Map();
+   root.traverse(o=>{if(!o.isMesh)return;const f=m=>{if(!m)return m;let q=cache.get(m);if(!q){q=m.clone();cache.set(m,q);for(const k in GR)if(GR[k].indexOf(q.name)>=0)mats[k].push(q)}return q};
+    o.material=Array.isArray(o.material)?o.material.map(f):f(o.material)});
+   const g=new THREE.Group();g.name='blok_hunian_baru';g.add(root);owG.add(g);
+   const r={s,g,mats,rects:[]};
+   if(A.TABRAK){window.FENCE_RECTS=window.FENCE_RECTS||[];loc.forEach(()=>{const q=[0,0,0,0];r.rects.push(q);window.FENCE_RECTS.push(q)})}
+   recs.push(r);place(r);for(const k in mats)setCol(r,k,s.w[k]);return r}
+  function place(r){const s=r.s,rot=s.yaw*D2R,cs=Math.cos(rot),sn=Math.sin(rot);
+   r.g.position.set(s.x,A.y,s.z);r.g.rotation.y=rot;
+   loc.forEach((q,i)=>{const X=s.x+q[0]*cs+q[1]*sn,Z=s.z-q[0]*sn+q[1]*cs,t=r.rects[i];if(!t)return;t[0]=X-R;t[1]=X+R;t[2]=Z-R;t[3]=Z+R})}
+  function setCol(r,k,hex){const col=hex||orig[k];if(!col)return;r.mats[k].forEach(m=>{m.color.set(col);if(m.emissive&&!/^Kaca/.test(m.name))m.emissive.copy(m.color).multiplyScalar(A.glow);m.needsUpdate=true})}
+  function drop(r){const i=recs.indexOf(r);if(i<0)return;recs.splice(i,1);owG.remove(r.g);
+r.rects.forEach(q=>{const j=window.FENCE_RECTS.indexOf(q);if(j>=0)window.FENCE_RECTS.splice(j,1)});
+   r.mats.dinding.concat(r.mats.aksen,r.mats.kaca).forEach(m=>m.dispose&&m.dispose())}
+  /* daftar awal: dari `daftar`, atau (kalau editor aktif & ada simpanan di HP) dari simpanan */
+  let list=A.daftar.map(clone);
+  if(A.editor){try{let j=JSON.parse(localStorage.getItem(KEY)||'null');
+   if(!j){const o=JSON.parse(localStorage.getItem('onarApart')||'null');if(o&&isFinite(o.x)&&isFinite(o.z))j={list:[o]}} /* format lama (1 gedung) */
+   if(j&&Array.isArray(j.list))list=j.list.filter(q=>q&&isFinite(q.x)&&isFinite(q.z))}catch(e){}}
+  list.forEach(make);
+  console.log('Apartemen baru: '+recs.length+' gedung (model '+sz.x.toFixed(1)+' x '+sz.y.toFixed(1)+' x '+sz.z.toFixed(1)+' m), editor '+(A.editor?'ON':'OFF'));
+  A.recs=recs;
+  if(!A.editor)return;
 
   /* ---------- EDITOR ---------- */
   const tr=document.getElementById('tr');if(!tr)return;
   const css=document.createElement('style');
   css.textContent='#aptb{display:none}#w.ow #aptb{display:flex}'+
-   '#apP{position:fixed;z-index:40;right:calc(10px + env(safe-area-inset-right,0px));top:calc(54px + env(safe-area-inset-top,0px));display:none;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:#10131fee;border:1px solid #ffffff2a;color:#fff;width:min(300px,64vw);max-height:calc(100% - 70px);overflow:auto;font:700 12px/1.2 system-ui,sans-serif}'+
+   '#apP{position:fixed;z-index:40;right:calc(10px + env(safe-area-inset-right,0px));top:calc(54px + env(safe-area-inset-top,0px));display:none;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:#10131fee;border:1px solid #ffffff2a;color:#fff;width:min(300px,64vw);max-height:calc(100vh - 70px);max-height:calc(100dvh - 70px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;font:700 12px/1.2 system-ui,sans-serif}'+
    '#apP.on{display:flex}#apP h3{margin:0 0 2px;font:800 12px/1.2 system-ui,sans-serif;letter-spacing:.06em;opacity:.8}'+
-   '#apP .r{display:flex;align-items:center;gap:5px}#apP .r>span{width:62px;flex:none;opacity:.85}#apP .r input[type=number]{flex:1;min-width:0;height:36px;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font:800 13px system-ui,sans-serif;text-align:center}'+
+   '#apP .r{display:flex;align-items:center;gap:5px;flex:none}#apP .r>span{width:62px;flex:none;opacity:.85}#apP .r>b{flex:1;text-align:center;font:800 13px system-ui,sans-serif}#apP .r input[type=number]{flex:1;min-width:0;height:36px;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font:800 13px system-ui,sans-serif;text-align:center}'+
    '#apP .r input[type=color]{flex:1;height:36px;border:0;border-radius:10px;background:#ffffff1f;padding:3px}'+
-   '#apP button{height:36px;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font:800 12px/1.1 system-ui,sans-serif;padding:0 10px;touch-action:manipulation}'+
-   '#apP .r button{width:40px;flex:none;padding:0;font-size:16px}#apP button:active{filter:brightness(1.4)}#apP button.on{background:#ffb020;color:#1a1204}';
+   '#apP button{flex:none;height:36px;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font:800 12px/1.1 system-ui,sans-serif;padding:0 10px;touch-action:manipulation}'+
+   '#apP .r button{width:40px;padding:0;font-size:16px}#apP button:active{filter:brightness(1.4)}#apP button.on{background:#ffb020;color:#1a1204}#apP button.rd{background:#c2352e}';
   document.head.appendChild(css);
   const P=document.createElement('div');P.id='apP';
   P.innerHTML='<h3>🏢 GEDUNG APARTEMEN</h3>'+
+   '<div class="r"><button type="button" id="apPv">◀</button><b id="apN"></b><button type="button" id="apNx">▶</button></div>'+
    '<button id="apS" type="button"></button>'+
-   ['x:X (geser timur +):m','z:Z (geser selatan +):m','yaw:PUTAR (derajat):d'].map(t=>{const[k,l]=t.split(':');return '<div class="r"><span>'+({x:'X',z:'Z',yaw:'PUTAR °'})[k]+'</span><button type="button" data-k="'+k+'" data-d="-1">−</button><input type="number" inputmode="decimal" step="any" id="ap_'+k+'"><button type="button" data-k="'+k+'" data-d="1">+</button></div>'}).join('')+
+   [['x','X'],['z','Z'],['yaw','PUTAR °']].map(a=>'<div class="r"><span>'+a[1]+'</span><button type="button" data-k="'+a[0]+'" data-d="-1">−</button><input type="number" inputmode="decimal" step="any" id="ap_'+a[0]+'"><button type="button" data-k="'+a[0]+'" data-d="1">+</button></div>').join('')+
    '<button id="apMe" type="button">🎯 TARUH DI POSISI SAYA</button><button id="apHd" type="button">🧭 HADAPKAN KE SPAWN</button>'+
-   '<h3>🎨 WARNA</h3>'+
+   '<button id="apDp" type="button">➕ DUPLIKAT GEDUNG INI</button><button id="apDl" type="button" class="rd">🗑 HAPUS GEDUNG INI</button>'+
+   '<h3>🎨 WARNA (gedung ini)</h3>'+
    [['dinding','DINDING'],['aksen','AKSEN'],['kaca','KACA']].map(a=>'<div class="r"><span>'+a[1]+'</span><input type="color" id="apc_'+a[0]+'"></div>').join('')+
-   '<button id="apCo" type="button">↺ WARNA ASLI</button><button id="apCp" type="button">📋 SALIN POSISI & WARNA</button><button id="apRs" type="button">⟲ RESET SEMUA</button>';
+   '<button id="apCo" type="button">↺ WARNA ASLI</button><button id="apCp" type="button">📋 SALIN SEMUA GEDUNG</button><button id="apRs" type="button">⟲ RESET KE DAFTAR AWAL</button>';
   document.body.appendChild(P);
-  ['pointerdown','touchstart'].forEach(n=>P.addEventListener(n,e=>e.stopPropagation()));
+  ['pointerdown','touchstart','touchmove'].forEach(n=>P.addEventListener(n,e=>e.stopPropagation()));
   const $=id=>document.getElementById(id);
-  const STEPS=[{m:.5,d:1},{m:2,d:5},{m:10,d:15},{m:50,d:45}];let si=1;
+  const STEPS=[{m:.5,d:1},{m:2,d:5},{m:10,d:15},{m:50,d:45}];let si=1,sel=0;
   const r2=v=>Math.round(v*100)/100,norm=y=>{y=((y%360)+360)%360;return y>180?y-360:y};
-  const hex=k=>S.w[k]||orig[k]||'#808080';
-  const ui=()=>{$('apS').textContent='LANGKAH: '+STEPS[si].m+' m  /  '+STEPS[si].d+'° (ketuk ganti)';
-   $('ap_x').value=r2(S.x);$('ap_z').value=r2(S.z);$('ap_yaw').value=r2(S.yaw);
-   for(const k in mats)$('apc_'+k).value=hex(k)};
-  const upd=()=>{S.yaw=norm(S.yaw);place();save();ui()};
+  const cur=()=>recs[sel]||null;
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({list:recs.map(r=>r.s)}))}catch(e){}};
+  const hex=(r,k)=>r.s.w[k]||orig[k]||'#808080';
+  const ui=()=>{const r=cur();
+   $('apN').textContent=recs.length?('GEDUNG '+(sel+1)+' / '+recs.length):'BELUM ADA GEDUNG';
+   $('apS').textContent='LANGKAH: '+STEPS[si].m+' m  /  '+STEPS[si].d+'° (ketuk ganti)';
+   if(r){$('ap_x').value=r2(r.s.x);$('ap_z').value=r2(r.s.z);$('ap_yaw').value=r2(r.s.yaw);for(const k in GR)$('apc_'+k).value=hex(r,k)}
+   $('apDp').textContent=r?'➕ DUPLIKAT GEDUNG INI':'➕ TAMBAH GEDUNG DI POSISI SAYA'};
+  const upd=()=>{const r=cur();if(!r)return;r.s.yaw=norm(r.s.yaw);place(r);save();ui()};
+  const me=()=>{try{const T=ow.foot?wk:ow;return{x:T.x,z:T.z}}catch(e){return null}};
+  const go=d=>{if(!recs.length)return;sel=(sel+d+recs.length)%recs.length;ui();const r=cur();toast('Gedung '+(sel+1)+': X '+r2(r.s.x)+' / Z '+r2(r.s.z))};
+  $('apPv').onclick=()=>go(-1);$('apNx').onclick=()=>go(1);
   $('apS').onclick=()=>{si=(si+1)%STEPS.length;ui()};
-  P.querySelectorAll('.r button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,d=+b.dataset.d;S[k]+=d*(k==='yaw'?STEPS[si].d:STEPS[si].m);upd()});
-  ['x','z','yaw'].forEach(k=>$('ap_'+k).addEventListener('change',()=>{const v=parseFloat($('ap_'+k).value);if(isFinite(v))S[k]=v;upd()}));
-  $('apMe').onclick=()=>{try{const T=ow.foot?wk:ow;S.x=T.x;S.z=T.z;upd();toast('Gedung ditaruh di posisi kamu')}catch(e){toast('Gagal ambil posisi')}};
-  $('apHd').onclick=()=>{S.yaw=Math.atan2(H.x-S.x,H.z-S.z)/D2R+A.putar/D2R;upd();toast('Gedung menghadap spawn')};
-  for(const k in mats)$('apc_'+k).addEventListener('input',()=>{S.w[k]=$('apc_'+k).value;setCol(k,S.w[k]);save()});
-  $('apCo').onclick=()=>{for(const k in mats){S.w[k]=null;setCol(k,null)}save();ui();toast('Warna dikembalikan ke asli')};
-  $('apRs').onclick=()=>{S=JSON.parse(JSON.stringify(def));for(const k in mats)setCol(k,S.w[k]);upd();toast('Gedung dikembalikan ke posisi awal')};
-  $('apCp').onclick=()=>{const t='x:'+r2(S.x)+', z:'+r2(S.z)+', putar:'+r2(S.yaw)+'°, dinding:'+hex('dinding')+', aksen:'+hex('aksen')+', kaca:'+hex('kaca');
-   try{navigator.clipboard.writeText(t).then(()=>toast('Disalin: '+t),()=>toast(t))}catch(e){toast(t)}};
+  P.querySelectorAll('.r button[data-k]').forEach(b=>b.onclick=()=>{const r=cur();if(!r)return;const k=b.dataset.k,d=+b.dataset.d;r.s[k]+=d*(k==='yaw'?STEPS[si].d:STEPS[si].m);upd()});
+  ['x','z','yaw'].forEach(k=>$('ap_'+k).addEventListener('change',()=>{const r=cur(),v=parseFloat($('ap_'+k).value);if(r&&isFinite(v))r.s[k]=v;upd()}));
+  $('apMe').onclick=()=>{const r=cur(),p=me();if(!r||!p)return toast('Tidak ada gedung / posisi');r.s.x=p.x;r.s.z=p.z;upd();toast('Gedung ditaruh di posisi kamu')};
+  $('apHd').onclick=()=>{const r=cur();if(!r)return;r.s.yaw=faceYaw(r.s.x,r.s.z);upd();toast('Gedung menghadap spawn')};
+  $('apDp').onclick=()=>{const r=cur();let n;
+   if(r){const rot=r.s.yaw*D2R,off=sz.x+6;n=make({x:r.s.x+off*Math.cos(rot),z:r.s.z-off*Math.sin(rot),yaw:r.s.yaw,w:clone(r.s.w)})} // di sebelah gedung asli (searah lebar gedung)
+   else{const p=me()||{x:0,z:0};n=make({x:p.x,z:p.z,yaw:null})}
+   sel=recs.indexOf(n);save();ui();toast('Gedung ditambah ('+recs.length+' gedung) - sekarang yang dipilih gedung baru')};
+  $('apDl').onclick=()=>{const r=cur();if(!r)return;drop(r);sel=Math.max(0,Math.min(sel,recs.length-1));save();ui();toast('Gedung dihapus ('+recs.length+' tersisa)')};
+  for(const k in GR)$('apc_'+k).addEventListener('input',()=>{const r=cur();if(!r)return;r.s.w[k]=$('apc_'+k).value;setCol(r,k,r.s.w[k]);save()});
+  $('apCo').onclick=()=>{const r=cur();if(!r)return;for(const k in GR){r.s.w[k]=null;setCol(r,k,null)}save();ui();toast('Warna dikembalikan ke asli')};
+  $('apRs').onclick=()=>{while(recs.length)drop(recs[0]);A.daftar.forEach(sp=>make(clone(sp)));sel=0;save();ui();toast('Dikembalikan ke daftar awal')};
+  $('apCp').onclick=()=>{const t='daftar:['+recs.map(r=>'{x:'+r2(r.s.x)+',z:'+r2(r.s.z)+',yaw:'+r2(r.s.yaw)+',w:{dinding:'+(r.s.w.dinding?"'"+r.s.w.dinding+"'":'null')+',aksen:'+(r.s.w.aksen?"'"+r.s.w.aksen+"'":'null')+',kaca:'+(r.s.w.kaca?"'"+r.s.w.kaca+"'":'null')+'}}').join(',')+']';
+   try{navigator.clipboard.writeText(t).then(()=>toast('Disalin ('+recs.length+' gedung). Tempel ke chat.'),()=>toast(t))}catch(e){toast(t)}console.log(t)};
   const b=document.createElement('button');b.type='button';b.className='tb';b.id='aptb';b.textContent='🏢 GEDUNG';
   b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();P.classList.toggle('on');b.classList.toggle('on',P.classList.contains('on'));ui()});
   tr.insertBefore(b,tr.firstChild);ui();
