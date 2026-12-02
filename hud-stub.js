@@ -138,3 +138,15 @@ window.HAPUS_POHON={on:true};
  const t=G.children.filter(o=>o.isLOD);t.forEach(o=>G.remove(o));
  console.log('Hapus pohon: '+t.length+' pohon di kawasan GP dihapus');
 }catch(e){console.error('Hapus pohon',e)}})();
+
+/* ===== PERBAIKI KOTAK HITAM DI JALAN MASUK (rumput menembus aspal dari jauh) =====
+   Penyebab: bidang rumput besar (gG, y .03) dan aspal jalan masuk (gA, y .06) cuma terpaut 3 cm dan keduanya diberi polygonOffset yang sama (-2),
+   jadi dari jarak jauh GPU tidak bisa membedakan kedalamannya (z-fighting) dan rumput gelap "menembus" membentuk kotak/segitiga hitam; kalau didekati hilang sendiri.
+   Perbaikan: rumput didorong sedikit ke belakang (offset -1, aspal tetap -2) supaya aspal & plaza selalu menang dari jauh. RUMPUT_FIX.on=false untuk mematikan. */
+window.RUMPUT_FIX={on:true,f:-1,u:-1};
+(function(){try{
+ if(!RUMPUT_FIX.on)return;
+ if(typeof gG==='undefined'||!gG){console.warn('Perbaikan rumput: material belum siap');return}
+ gG.polygonOffset=true;gG.polygonOffsetFactor=RUMPUT_FIX.f;gG.polygonOffsetUnits=RUMPUT_FIX.u;gG.needsUpdate=true;
+ console.log('Perbaikan rumput: offset rumput '+RUMPUT_FIX.f+' (aspal '+(typeof gA!=='undefined'&&gA?gA.polygonOffsetFactor:'?')+')');
+}catch(e){console.error('Perbaikan rumput',e)}})();
