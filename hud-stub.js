@@ -180,12 +180,13 @@ window.LAHAN_GP={on:true,x0:-180,x1:15,z0:-75.4,z1:92,aspal:true};
 /* ===== GAPURA GREEN PRAMUKA CITY (model 3D: models/gapura_green_pramuka.glb) =====
    Menggantikan gapura buatan kode. Letaknya sama dengan gapura lama: titik tengah gapura di lokal GP (x 0, z -1) = dunia X -21 / Z 0,
    lebar 41 m membentang searah sumbu Z dunia, muka depan (+z model) menghadap jalan raya (+X dunia).
+   Z digeser dari 0 ke 22,7 = tepat di tengah celah antara gedung apartemen baru (tepi dalam Z -8,75 dan Z 54,2).
    x / y / z = posisi dunia (meter).  rot = putaran (radian; PI/2 = arah standar, PI/2+PI = dibalik kalau tulisan terlihat terbalik).
    glow = kekuatan lampu bawah balok (di GLB tertulis emissive_strength 4, tapi three r128 tidak membacanya jadi diatur manual di sini).
    signGlow = kekuatan nyala papan nama. TABRAK:true = tiang kiri-kanan menabrak (lewat FENCE_RECTS). on:false untuk mematikan.
    Kalau file models/gapura_green_pramuka.glb belum ada di repo, tidak ada yang dipasang (error tampil di log saja).
    Kalau Green Pramuka dikembalikan (LAHAN_GP.on=false), bagian gapura lama disembunyikan supaya tidak menumpuk. */
-window.GAPURA={on:true,x:-21,y:0,z:0,rot:Math.PI/2,glow:4,signGlow:.85,TABRAK:true};
+window.GAPURA={on:true,x:-21,y:0,z:22.7,rot:Math.PI/2,glow:4,signGlow:.85,TABRAK:true};
 (function(){try{
  const G=window.GAPURA;if(!G.on)return;
  if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Gapura: game belum siap');return}
