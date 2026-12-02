@@ -119,7 +119,7 @@ loop=function(n){
   document.body.appendChild(bar);
   ['pointerdown','touchstart'].forEach(n=>bar.addEventListener(n,e=>e.stopPropagation()));
   const tb=document.createElement('button');tb.type='button';tb.className='tb';tb.id='ersb';tb.textContent='🧹 HAPUS';
-  const trEl=document.getElementById('tr');trEl.insertBefore(tb,trEl.firstChild);
+  /* tombol HAPUS di toolbar dihapus (permintaan); objek yang pernah dihapus tetap hilang */
   let mode=false;
   const setMode=v=>{mode=v;bar.classList.toggle('on',v);tb.classList.toggle('on',v);if(v)toast('Mode hapus: ketuk objek buat menghapus')};
   tb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();setMode(!mode)});
