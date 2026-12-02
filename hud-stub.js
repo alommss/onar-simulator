@@ -211,3 +211,37 @@ window.GAPURA={on:true,x:-21,y:0,z:0,rot:Math.PI/2,glow:4,signGlow:.85,TABRAK:tr
   console.log('Gapura Green Pramuka (GLB) dipasang di X '+G.x+' Z '+G.z);
  }).catch(e=>console.error('Gapura GLB',e));
 }catch(e){console.error('Gapura',e)}})();
+
+/* ===== DERETAN RUMPUT / PAGAR TANAMAN (model: models/rumput_small.glb) =====
+   Dipasang berurutan LURUS dari titik A ke titik B, model dipanjangkan sedikit supaya tiap potongan pas menyambung.
+   A = X -34,7 / Z 0 -> B = X -150,9 / Z 0 (lurus sejajar sumbu X; di game titik B terbaca Z -0,6, dibuat lurus di Z -0,3).
+   Ubah x/z di bawah untuk menggeser, tambah item di `lain` untuk deretan baru. y = tinggi tanah.
+   lod = jarak (m) di mana rumput menghilang (model ini berat: ±140 ribu titik per potongan; kecilkan kalau HP ngelag). TABRAK:true = tidak bisa ditembus (FENCE_RECTS).
+   RUMPUT_DERET.on=false untuk mematikan. */
+window.RUMPUT_DERET={on:true,file:'rumput_small.glb',y:.02,lod:110,glow:.3,TABRAK:true,tebal:.9,
+ jalur:[{a:{x:-34.7,z:-.3},b:{x:-150.9,z:-.3}}]};
+(function(){try{
+ const T=window.RUMPUT_DERET;if(!T.on)return;
+ if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Rumput deret: game belum siap');return}
+ chB64ToBuf(null,T.file).then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))).then(gl=>{
+  gl.scene.traverse(o=>{if(!o.isMesh)return;o.userData.noCast=1;o.castShadow=false;
+   [].concat(o.material).forEach(m=>{if(!m)return;m.side=THREE.DoubleSide;
+    if(m.map){m.emissiveMap=m.map;m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=T.glow} /* malam: angkat sedikit supaya daun terbaca */
+    m.needsUpdate=true})});
+  gl.scene.updateMatrixWorld(true);
+  const bb=new THREE.Box3().setFromObject(gl.scene),sz=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());
+  const G=new THREE.Group();G.name='rumput_deret';
+  window.FENCE_RECTS=window.FENCE_RECTS||[];
+  T.jalur.forEach((J,k)=>{
+   const dx=J.b.x-J.a.x,dz=J.b.z-J.a.z,L=Math.hypot(dx,dz),N=Math.max(1,Math.round(L/sz.x)),seg=L/N,rotY=Math.atan2(-dz,dx),
+    cs=Math.abs(Math.cos(rotY)),sn=Math.abs(Math.sin(rotY)),hl=seg/2,ht=T.tebal/2,ex=cs*hl+sn*ht,ez=sn*hl+cs*ht;
+   for(let i=0;i<N;i++){
+    const t=(i+.5)/N,cx=J.a.x+dx*t,cz=J.a.z+dz*t;
+    const m=gl.scene.clone(true),g=new THREE.Group();m.position.set(-c.x,-bb.min.y,-c.z);g.add(m);g.scale.x=seg/sz.x;
+    const lod=new THREE.LOD();lod.addLevel(g,0);lod.addLevel(new THREE.Object3D(),T.lod);
+    lod.position.set(cx,T.y,cz);lod.rotation.y=rotY;G.add(lod);
+    if(T.TABRAK)window.FENCE_RECTS.push([cx-ex,cx+ex,cz-ez,cz+ez])}
+   console.log('Rumput deret '+(k+1)+': '+N+' potong, '+L.toFixed(1)+' m, tiap '+seg.toFixed(2)+' m (model '+sz.x.toFixed(2)+' x '+sz.y.toFixed(2)+' x '+sz.z.toFixed(2)+' m)')});
+  owG.add(G);
+ }).catch(e=>console.error('Rumput deret',e));
+}catch(e){console.error('Rumput deret',e)}})();
