@@ -119,8 +119,8 @@ const REV_SS=2.5,REV_SE=7.6;
   /* tombol pembuka panel: toolbar game + bar atas cinematic */
   const tg=()=>{P.classList.toggle('on');label()};
   const tr=$('tr'),b=document.createElement('button');b.type='button';b.className='tb';b.id='cweb';b.textContent='👧 CEWE';
-  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();tg()});tr.insertBefore(b,tr.firstChild);
-  try{const top=document.querySelector('#cin .cTop');if(top){const c=document.createElement('button');c.type='button';c.className='cB';c.id='cCwe';c.textContent='👧 CEWE';c.onclick=tg;top.insertBefore(c,top.querySelector('.cSp'))}}catch(e){console.error('cCwe',e)}
+  /* tombol CEWE di toolbar dihapus (permintaan) */
+  /* tombol CEWE di bar cinematic dihapus (permintaan) */
 
   /* ---- taruh cewe ---- */
   const put=(x,y,z,th)=>{CWE.on=true;CWE.far=500;CWE.x=x;CWE.y=y;CWE.z=z;CWE.h=th;const g=CWE.obj;g.position.set(x,y,z);g.rotation.y=th;g.visible=true;label()};
