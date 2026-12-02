@@ -176,3 +176,38 @@ window.LAHAN_GP={on:true,x0:-180,x1:15,z0:-75.4,z1:92,aspal:true};
  try{GRD.n=-1;GRD.cache.clear()}catch(e){}
  console.log('Lahan kosong GP: Green Pramuka dihapus, tanah kosong X '+L.x0+'..'+L.x1+' Z '+L.z0+'..'+L.z1);
 }catch(e){console.error('Lahan kosong GP',e)}})();
+
+/* ===== GAPURA GREEN PRAMUKA CITY (model 3D: models/gapura_green_pramuka.glb) =====
+   Menggantikan gapura buatan kode. Letaknya sama dengan gapura lama: titik tengah gapura di lokal GP (x 0, z -1) = dunia X -21 / Z 0,
+   lebar 41 m membentang searah sumbu Z dunia, muka depan (+z model) menghadap jalan raya (+X dunia).
+   x / y / z = posisi dunia (meter).  rot = putaran (radian; PI/2 = arah standar, PI/2+PI = dibalik kalau tulisan terlihat terbalik).
+   glow = kekuatan lampu bawah balok (di GLB tertulis emissive_strength 4, tapi three r128 tidak membacanya jadi diatur manual di sini).
+   signGlow = kekuatan nyala papan nama. TABRAK:true = tiang kiri-kanan menabrak (lewat FENCE_RECTS). on:false untuk mematikan.
+   Kalau file models/gapura_green_pramuka.glb belum ada di repo, tidak ada yang dipasang (error tampil di log saja).
+   Kalau Green Pramuka dikembalikan (LAHAN_GP.on=false), bagian gapura lama disembunyikan supaya tidak menumpuk. */
+window.GAPURA={on:true,x:-21,y:0,z:0,rot:Math.PI/2,glow:4,signGlow:.85,TABRAK:true};
+(function(){try{
+ const G=window.GAPURA;if(!G.on)return;
+ if(typeof THREE==='undefined'||typeof owG==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Gapura: game belum siap');return}
+ chB64ToBuf(null,'gapura_green_pramuka.glb').then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))).then(gl=>{
+  gl.scene.traverse(o=>{if(!o.isMesh)return;o.userData.noCast=1;o.castShadow=false;
+   [].concat(o.material).forEach(m=>{if(!m)return;
+    if(m.name==='light'){m.emissiveIntensity=G.glow;m.fog=false}
+    else if(m.name==='sign'){if(m.map)m.emissiveMap=m.map;m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=G.signGlow;m.fog=false}
+    else if(m.name!=='side'&&m.color){m.emissive=m.color.clone().multiplyScalar(.3)} /* malam: angkat sedikit supaya warna gapura terbaca */
+    m.needsUpdate=true})});
+  const g=new THREE.Group();g.name='gapura_gp';g.add(gl.scene);g.position.set(G.x,G.y,G.z);g.rotation.y=G.rot;owG.add(g);G.obj=g;
+  if(G.TABRAK){ /* tiang kiri & kanan (lokal x = +-19, tebal 1,8 m) jadi kotak tabrakan sejajar sumbu dunia */
+   window.FENCE_RECTS=window.FENCE_RECTS||[];
+   const c=Math.abs(Math.cos(G.rot)),s=Math.abs(Math.sin(G.rot)),hx=.95,hz=.95,ex=c*hx+s*hz,ez=s*hx+c*hz;
+   [-19,19].forEach(lx=>{const X=G.x+lx*Math.cos(G.rot),Z=G.z-lx*Math.sin(G.rot);window.FENCE_RECTS.push([X-ex,X+ex,Z-ez,Z+ez])})}
+  const old=window.GPG; /* gapura lama (hanya ada kalau Green Pramuka belum dihapus) */
+  if(old&&old.parent){
+   const hit=(o,w,h,d,x,y,z)=>{const p=o.geometry&&o.geometry.parameters;return !!p&&Math.abs(p.width-w)<.01&&Math.abs(p.height-h)<.01&&Math.abs(p.depth-d)<.01&&Math.abs(o.position.x-x)<.05&&Math.abs(o.position.y-y)<.05&&Math.abs(o.position.z-z)<.05};
+   const L=[[1.7,7.4,1.7,-19,3.7,-1],[1.7,7.4,1.7,19,3.7,-1],[3.6,.5,4,-19,7.3,-1],[3.6,.5,4,19,7.3,-1],[41,1.5,3.8,0,6.9,-1],[41,.18,3.2,0,6.1,-1],
+    [29,.2,.3,0,11.9,-1.3],[29,.2,.3,0,7.55,-1.3],[.2,4.4,.3,-14.4,9.72,-1.3],[.2,4.4,.3,0,9.72,-1.3],[.2,4.4,.3,14.4,9.72,-1.3]];
+   old.children.forEach(o=>{if(!o.isMesh||!o.geometry)return;const p=o.geometry.parameters;
+    if(L.some(a=>hit(o,a[0],a[1],a[2],a[3],a[4],a[5]))||(o.geometry.type==='PlaneGeometry'&&p&&Math.abs(p.width-28)<.01&&Math.abs(p.height-4.65)<.01))o.visible=false})}
+  console.log('Gapura Green Pramuka (GLB) dipasang di X '+G.x+' Z '+G.z);
+ }).catch(e=>console.error('Gapura GLB',e));
+}catch(e){console.error('Gapura',e)}})();
