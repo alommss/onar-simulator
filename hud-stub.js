@@ -243,14 +243,16 @@ window.APART_BARU={on:true,editor:false,file:'gedung_apartemen_40x80m_kecil.glb'
   gl.scene.updateMatrixWorld(true);
   const bb=new THREE.Box3().setFromObject(gl.scene),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
   gl.scene.position.set(-c.x,-bb.min.y,-c.z);
-  /* titik tabrakan: keliling bangunan dipecah jadi kotak 3 m (sejajar sumbu dunia); angkanya ditimpa ulang tiap gedung digeser/diputar */
-  const hx=sz.x/2,hz=sz.z/2,st=3,R=st/2+.2,loc=[];
-  for(let u=-hx+st/2;u<hx;u+=st){loc.push([u,-hz+.5]);loc.push([u,hz-.5])}
-  for(let v=-hz+st/2+st;v<hz-st;v+=st){loc.push([-hx+.5,v]);loc.push([hx-.5,v])}
-  const recs=[];
+  /* tabrakan: 4 kotak per gedung (satu per sisi dinding, tebal 3,4 m seperti sebelumnya; sejajar sumbu dunia); angkanya ditimpa ulang tiap gedung digeser/diputar */
+  const hx=sz.x/2,hz=sz.z/2,TH=1.7,loc=[[0,-hz+.5,hx,TH],[0,hz-.5,hx,TH],[-hx+.5,0,TH,hz],[hx-.5,0,TH,hz]]; /* [x lokal, z lokal, setengah panjang x, setengah panjang z] */
+  const recs=[],SHARED=new Map();
   function make(sp){
    const s=fill(sp),root=gl.scene.clone(true),mats={dinding:[],aksen:[],kaca:[]},cache=new Map();
-   root.traverse(o=>{if(!o.isMesh)return;const f=m=>{if(!m)return m;let q=cache.get(m);if(!q){q=m.clone();cache.set(m,q);for(const k in GR)if(GR[k].indexOf(q.name)>=0)mats[k].push(q)}return q};
+   /* material dipakai bersama antar gedung (lebih sedikit ganti-material di GPU & memori); hanya yang warnanya diubah (aksen/custom) dikloning per gedung. Editor aktif: semua dikloning supaya warna per gedung bebas diubah. */
+   const grpOf=m=>{for(const k in GR)if(GR[k].indexOf(m.name)>=0)return k;return null};
+   root.traverse(o=>{if(!o.isMesh)return;const f=m=>{if(!m)return m;let q=cache.get(m);if(!q){const k=grpOf(m),own=A.editor||(k&&(k==='aksen'||s.w[k]));
+     if(own){q=m.clone();if(k)mats[k].push(q)}else{q=SHARED.get(m);if(!q){q=m;SHARED.set(m,q)}} /* bersama = material asli model */
+     cache.set(m,q)}return q};
     o.material=Array.isArray(o.material)?o.material.map(f):f(o.material)});
    const g=new THREE.Group();g.name='blok_hunian_baru';g.add(root);owG.add(g);
    const r={s,g,mats,rects:[]};
@@ -258,11 +260,11 @@ window.APART_BARU={on:true,editor:false,file:'gedung_apartemen_40x80m_kecil.glb'
    recs.push(r);place(r);for(const k in mats)setCol(r,k,s.w[k]);return r}
   function place(r){const s=r.s,rot=s.yaw*D2R,cs=Math.cos(rot),sn=Math.sin(rot);
    r.g.position.set(s.x,A.y,s.z);r.g.rotation.y=rot;
-   loc.forEach((q,i)=>{const X=s.x+q[0]*cs+q[1]*sn,Z=s.z-q[0]*sn+q[1]*cs,t=r.rects[i];if(!t)return;t[0]=X-R;t[1]=X+R;t[2]=Z-R;t[3]=Z+R})}
+   loc.forEach((q,i)=>{const X=s.x+q[0]*cs+q[1]*sn,Z=s.z-q[0]*sn+q[1]*cs,t=r.rects[i];if(!t)return;const ex=Math.abs(cs)*q[2]+Math.abs(sn)*q[3],ez=Math.abs(sn)*q[2]+Math.abs(cs)*q[3];t[0]=X-ex;t[1]=X+ex;t[2]=Z-ez;t[3]=Z+ez})}
   function setCol(r,k,hex){const col=hex||orig[k];if(!col)return;r.mats[k].forEach(m=>{m.color.set(col);if(m.emissive&&!/^Kaca/.test(m.name))m.emissive.copy(m.color).multiplyScalar(A.glow);m.needsUpdate=true})}
   function drop(r){const i=recs.indexOf(r);if(i<0)return;recs.splice(i,1);owG.remove(r.g);
 r.rects.forEach(q=>{const j=window.FENCE_RECTS.indexOf(q);if(j>=0)window.FENCE_RECTS.splice(j,1)});
-   r.mats.dinding.concat(r.mats.aksen,r.mats.kaca).forEach(m=>m.dispose&&m.dispose())}
+   r.mats.dinding.concat(r.mats.aksen,r.mats.kaca).forEach(m=>{if(!SHARED.has(m)&&m.dispose)m.dispose()})}
   /* daftar awal: dari `daftar`, atau (kalau editor aktif & ada simpanan di HP) dari simpanan */
   let list=A.daftar.map(clone);
   if(A.editor){try{let j=JSON.parse(localStorage.getItem(KEY)||'null');
