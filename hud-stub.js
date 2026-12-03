@@ -354,7 +354,7 @@ window.TROTOAR_LKR={on:true,y:.12,utara:{x0:16.9,x1:-272.3},selatan:{x0:19.0,len
   gl.scene.updateMatrixWorld(true);const ms=[];gl.scene.traverse(o=>{if(o.isMesh)ms.push(o)});
   const stone=ms.find(o=>/stone/i.test((o.material&&o.material.name)||''))||ms[0],edge=ms.find(o=>o!==stone);
   const prep=o=>{const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);const m=o.material;if(m.map){m.emissiveMap=m.map;m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=.4}m.side=THREE.DoubleSide;m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-8;m.needsUpdate=true;return [g,m]};
-  const tiles=[];sides.forEach(S=>{const len=S.xa-S.xb,n=Math.max(1,Math.round(len/2)),Lt=len/n;for(let i=0;i<n;i++)tiles.push({S,x:S.xa-i*Lt-Lt/2,h:Lt/2})});
+  const tiles=[];sides.forEach(S=>{const len=S.xa-S.xb,n=Math.max(1,Math.round(len/2)),Lt=len/n;for(let i=0;i<n;i++)tiles.push({S,x:S.rot?S.xa-i*Lt+Lt/2:S.xa-(i+1)*Lt-Lt/2,h:Lt/2})});
   const d=new THREE.Object3D(),[g0,m0]=prep(stone),im0=new THREE.InstancedMesh(g0,m0,tiles.length*NR);let k=0;
   tiles.forEach(t=>{d.rotation.y=t.S.rot;for(let r=0;r<NR;r++){const q=-EW-r*w+.26*sz;d.position.set(t.x,T.y,t.S.zr-t.S.dir*q);d.scale.set(t.h,1,sz);d.updateMatrix();im0.setMatrixAt(k++,d.matrix)}});
   im0.frustumCulled=false;owG.add(im0);
@@ -368,3 +368,42 @@ window.TROTOAR_LKR={on:true,y:.12,utara:{x0:16.9,x1:-272.3},selatan:{x0:19.0,len
  if(gs&&window.LEDW&&!LEDW._geser){LEDW._geser=1;LEDW.z+=gs;if(window.LED_OBJ)LED_OBJ.position.z=LEDW.z}
  if(gs&&window.BBD&&!BBD._geser){BBD._geser=1;const z0=BBD.z;BBD.z+=gs;if(window.BBD_OBJ){BBD_OBJ.position.z=BBD.z;const P=window.GP_POLES;if(P)P.forEach(q=>{if(q&&q[0]===BBD.x&&q[1]===z0)q[1]=BBD.z})}}
 }catch(e){console.error('Trotoar LKR',e)}})();
+
+/* ===== TROTOAR JALAN UTAMA SISI KIRI, DISAMBUNG KE UTARA (model GLB trotoar.glb, sama dengan NSW) =====
+   Lurus searah sumbu Z dari Z -49,8 (gambar 1, X 17,8) sampai Z 80,8 (gambar 2, X 15,1), di jalur yang sama dengan NSW (X 14,85..18,9, lebar 4,05 m, bibir trotoar di sisi aspal jalan utama).
+   Tinggi atas sama dengan NSW (12 cm). Motor & karakter naik ke atasnya lewat gpcH0 (sama seperti trotoar lain).
+   MOBIL BMW dan CEWE yang diparkir di Z 52 ikut diangkat ke tinggi trotoar supaya berdiri DI ATAS trotoar (tidak tenggelam). Cewe dulu berdiri di sisi barat mobil (X 14,25) = di luar trotoar,
+   sekarang dipindah ke sisi timur mobil (beside:-1,75 -> X 17,75) supaya ikut di atas trotoar. Ubah beside kalau mau posisi lain (0 = tepat di mobil; positif = barat).
+   on:false untuk mematikan. */
+window.TROTOAR_UTAMA_UTARA={on:true,z0:-49.8,z1:80.8,beside:-1.75};
+(function(){try{
+ const T=window.TROTOAR_UTAMA_UTARA;if(!T.on)return;
+ if(typeof NSW==='undefined'||typeof owG==='undefined'||typeof THREE==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Trotoar utama utara: game belum siap');return}
+ const L=NSW.x0,R=NSW.x1,EW=.118,NR=3,w=(R-EW-L)/NR,sz=w/1.2,Y=NSW.y,top=Y+.1,za=Math.min(T.z0,T.z1),zb=Math.max(T.z0,T.z1);
+ const len=zb-za,n=Math.max(1,Math.round(len/2)),Lt=len/n;
+ // tinggi lantai: motor & karakter naik ke trotoar (kalau tumpang tindih dengan trotoar lain, yang lebih tinggi dipakai)
+ const prev=window.gpcH0;
+ window.gpcH0=function(x,z){const h=prev(x,z);return(x>=L&&x<=R&&z>=za&&z<=zb)?Math.max(h,top):h};
+ try{GRD.cache.clear()}catch(e){}
+ chB64ToBuf(window.TRO_B64,'trotoar.glb').then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))).then(gl=>{
+  gl.scene.updateMatrixWorld(true);const ms=[];gl.scene.traverse(o=>{if(o.isMesh)ms.push(o)});
+  const stone=ms.find(o=>/stone/i.test((o.material&&o.material.name)||''))||ms[0],edge=ms.find(o=>o!==stone);
+  const prep=o=>{const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);const m=o.material;if(m.map){m.emissiveMap=m.map;m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=.4}m.side=THREE.DoubleSide;m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-8;m.needsUpdate=true;return [g,m]};
+  const d=new THREE.Object3D();d.rotation.y=Math.PI/2; // sama seperti NSW: sumbu panjang ubin searah Z, ubin ke-i menempati Z [za+i*Lt, za+(i+1)*Lt]
+  const [g0,m0]=prep(stone),im0=new THREE.InstancedMesh(g0,m0,n*NR);let k=0;
+  for(let i=0;i<n;i++){const zc=za+(i+1.5)*Lt;for(let r=0;r<NR;r++){d.position.set(R-EW-r*w+.26*sz,Y,zc);d.scale.set(Lt/2,1,sz);d.updateMatrix();im0.setMatrixAt(k++,d.matrix)}}
+  im0.frustumCulled=false;owG.add(im0);
+  if(edge){const [g1,m1]=prep(edge),im1=new THREE.InstancedMesh(g1,m1,n);
+   for(let i=0;i<n;i++){d.position.set(R+.142,Y,za+(i+1.5)*Lt);d.scale.set(Lt/2,1,1);d.updateMatrix();im1.setMatrixAt(i,d.matrix)}
+   im1.frustumCulled=false;owG.add(im1)}
+  console.log('Trotoar utama utara: '+n+' ubin, Z '+za+' s/d '+zb);
+ }).catch(e=>console.error('Trotoar utama utara',e));
+ // mobil BMW & cewe (mobil-bmw.js dimuat setelah file ini) -> angkat ke tinggi trotoar; cewe pindah ke sisi timur mobil
+ let tries=0;const iv=setInterval(()=>{try{
+  const B=window.BMW,C=window.CWE;if(++tries>200){clearInterval(iv);return}if(!B||!C)return;
+  if(!C._tu){C._tu=1;C.beside=T.beside;const ch=B.hdeg*Math.PI/180,fw=[-Math.sin(ch),-Math.cos(ch)],lf=[-Math.cos(ch),Math.sin(ch)];
+   C.x=B.x+lf[0]*C.beside+fw[0]*C.along;C.z=B.z+lf[1]*C.beside+fw[1]*C.along}
+  B.y=top;C.y=top;if(B.obj)B.obj.position.y=top;if(C.obj)C.obj.position.set(C.x,top,C.z);
+  if(B.obj&&C.obj)clearInterval(iv);
+ }catch(e){clearInterval(iv);console.error('Trotoar utama utara (BMW/cewe)',e)}},300);
+}catch(e){console.error('Trotoar utama utara',e)}})();
