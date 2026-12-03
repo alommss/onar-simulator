@@ -407,3 +407,11 @@ window.TROTOAR_UTAMA_UTARA={on:true,z0:-49.8,z1:80.8,beside:-1.75};
   if(B.obj&&C.obj)clearInterval(iv);
  }catch(e){clearInterval(iv);console.error('Trotoar utama utara (BMW/cewe)',e)}},300);
 }catch(e){console.error('Trotoar utama utara',e)}})();
+
+/* ===== PERBAIKI: JOYSTICK TIDAK MUNCUL & TOMBOL NAIK MOTOR HILANG SETELAH TURUN MOTOR =====
+   Penyebab: core.js (baris pengganti tampilan jalan-kaki/naik motor) menyembunyikan tombol dengan id bl, br, brk, bn, rv, gas, wh, tapi elemen #rv (tombol mundur)
+   tidak ada lagi di index.html -> $('rv') = null -> TypeError di tengah daftar, jadi gas & wheelie tetap tampil, joystick tidak pernah ditampilkan, dan error berulang tiap frame.
+   Perbaikan: buat elemen #rv kosong (tak terlihat, tanpa ukuran, tidak mengganggu tata letak) supaya daftar itu selesai dijalankan. */
+(function(){try{
+ if(!document.getElementById('rv')){const d=document.createElement('div');d.id='rv';d.style.cssText='position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none';document.body.appendChild(d)}
+}catch(e){console.error('Perbaikan #rv',e)}})();
