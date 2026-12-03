@@ -335,10 +335,10 @@ r.rects.forEach(q=>{const j=window.FENCE_RECTS.indexOf(q);if(j>=0)window.FENCE_R
 }catch(e){console.error('Apartemen baru',e)}})();
 
 /* ===== TROTOAR JALAN LEBAR KIRI (LKR, Z -51,1 s/d -75,1): dua sisi, model GLB trotoar.glb yang sama dengan trotoar jalan utama =====
-   Utara (gambar 1 -> 2): X 16,9 s/d -272,3 di tepi jalan sisi Z -51,1, trotoar ke arah +Z.  Selatan (gambar 3): mulai X 19,0, panjang sama (289,2 m), tepi jalan sisi Z -75,1, trotoar ke arah -Z.
+   Utara (gambar 1 -> 2): X 18,9 (tepi timur trotoar jalan utama; dulu 16,9 -> bertumpuk 2 lapis & ada celah di sudut) s/d -272,3 di tepi jalan sisi Z -51,1, trotoar ke arah +Z.  Selatan (gambar 3): mulai X 19,0, panjang sama (289,2 m), tepi jalan sisi Z -75,1, trotoar ke arah -Z.
    Bagian selatan yang bertumpuk dengan trotoar jalan utama (NSW, X 14,85..18,9) tidak digambar ulang. Lebar & susunan sama dengan NSW (3 baris pelat + bibir trotoar di sisi aspal). Tinggi atas 22 cm (ikut naik-turun motor/karakter).
    LED WALL (dan billboard di sampingnya) digeser ke +Z sejauh ledGeser meter supaya tidak berdiri di atas trotoar. Isi ledGeser:0 untuk tidak menggeser. on:false untuk mematikan. */
-window.TROTOAR_LKR={on:true,y:.12,utara:{x0:16.9,x1:-272.3},selatan:{x0:19.0,len:289.2},ledGeser:4.9};
+window.TROTOAR_LKR={on:true,y:.12,utara:{x0:18.9,x1:-272.3},selatan:{x0:19.0,len:289.2},ledGeser:4.9};
 (function(){try{
  const T=window.TROTOAR_LKR;if(!T.on)return;
  if(typeof LKR==='undefined'||typeof NSW==='undefined'||typeof owG==='undefined'||typeof THREE==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Trotoar LKR: game belum siap');return}
@@ -375,7 +375,7 @@ window.TROTOAR_LKR={on:true,y:.12,utara:{x0:16.9,x1:-272.3},selatan:{x0:19.0,len
    MOBIL BMW dan CEWE yang diparkir di Z 52 ikut diangkat ke tinggi trotoar supaya berdiri DI ATAS trotoar (tidak tenggelam). Cewe dulu berdiri di sisi barat mobil (X 14,25) = di luar trotoar,
    sekarang dipindah ke sisi timur mobil (beside:-1,75 -> X 17,75) supaya ikut di atas trotoar. Ubah beside kalau mau posisi lain (0 = tepat di mobil; positif = barat).
    on:false untuk mematikan. */
-window.TROTOAR_UTAMA_UTARA={on:true,z0:-49.8,z1:80.8,beside:-1.75};
+window.TROTOAR_UTAMA_UTARA={on:true,z0:-47.05,z1:80.8,beside:-1.75}; // z0 dulu -49,8: bertumpuk dengan trotoar LKR (Z -51,1..-47,05). Sekarang mulai tepat di ujung utara trotoar LKR; sudut Z -51,1..-47,05 dikerjakan trotoar LKR (X 14,85..18,9) + bibir trotoar sudut di bawah
 (function(){try{
  const T=window.TROTOAR_UTAMA_UTARA;if(!T.on)return;
  if(typeof NSW==='undefined'||typeof owG==='undefined'||typeof THREE==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Trotoar utama utara: game belum siap');return}
@@ -395,7 +395,12 @@ window.TROTOAR_UTAMA_UTARA={on:true,z0:-49.8,z1:80.8,beside:-1.75};
   im0.frustumCulled=false;owG.add(im0);
   if(edge){const [g1,m1]=prep(edge),im1=new THREE.InstancedMesh(g1,m1,n);
    for(let i=0;i<n;i++){d.position.set(R+.142,Y,za+(i+1.5)*Lt);d.scale.set(Lt/2,1,1);d.updateMatrix();im1.setMatrixAt(i,d.matrix)}
-   im1.frustumCulled=false;owG.add(im1)}
+   im1.frustumCulled=false;owG.add(im1);
+   /* BIBIR SUDUT: sisi timur (tepi aspal jalan utama) dari Z -51,1 (tepi utara jalan LKR) sampai z0, setinggi trotoar LKR, supaya bibir trotoar LKR (sisi selatan) & bibir jalan utama (sisi timur) bertemu rapi di sudut */
+   const LK=window.TROTOAR_LKR;if(LK&&LK.on&&typeof LKR!=='undefined'){const zc=LKR.z+LKR.w/2;
+    if(za>zc+.05){const nc=Math.max(1,Math.round((za-zc)/2)),Lc=(za-zc)/nc,im2=new THREE.InstancedMesh(g1,m1,nc);
+     for(let i=0;i<nc;i++){d.position.set(R+.142,LK.y,zc+(i+1.5)*Lc);d.scale.set(Lc/2,1,1);d.updateMatrix();im2.setMatrixAt(i,d.matrix)}
+     im2.frustumCulled=false;owG.add(im2)}}}
   console.log('Trotoar utama utara: '+n+' ubin, Z '+za+' s/d '+zb);
  }).catch(e=>console.error('Trotoar utama utara',e));
  // mobil BMW & cewe (mobil-bmw.js dimuat setelah file ini) -> angkat ke tinggi trotoar; cewe pindah ke sisi timur mobil
