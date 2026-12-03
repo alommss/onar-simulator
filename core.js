@@ -1004,7 +1004,7 @@ function chLoadModel(){if(CHV.loading||CHV.model)return;CHV.loading=true;
   const m=gl.scene;m.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false});
   CHV.model=m;CHV.fig.add(m);
   if(gl.animations&&gl.animations.length){CHV.mixer=new THREE.AnimationMixer(m);
-   CHV.mixer.clipAction(THREE.AnimationClip.findByName(gl.animations,'Idle')||gl.animations[0]).play()}
+   {const an=gSmoothClips(gl.animations);CHV.mixer.clipAction(THREE.AnimationClip.findByName(an,'Idle')||an[0]).play()}}
  }).catch(e=>{console.error('GLB',e);CHV.fig.add(chFigure())}).then(()=>{CHV.loading=false})}
 function chInit(){if(CHV.r)return true;
  try{const cv=$('charCv'),r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
@@ -1485,6 +1485,41 @@ function gRider(jac){
   g.userData.pose(0);
   return g
  }catch(e){console.error('gRider',e);gDbg('rider: '+(e&&e.message||e));return null}}
+/* ===== ANIMASI KARAKTER HALUS (Idle / Walk / Run) =====
+   Klip bawaan modelnya renggang (Idle 15 fps, Walk & Run 30 fps, interpolasi linear -> gerak patah-patah/mekanis di ujung tiap keyframe).
+   gSmoothClips(): tiap klip loop di-resample ke 60 fps dengan spline Catmull-Rom (rotasi: hemisphere-continuous + normalisasi) -> kecepatan sendi mulus di tiap keyframe, loop tertutup sempurna.
+   gAttachWalker(): tiga klip tidak lagi di-switch (fade 0,2 dtk), tapi DI-BLEND terus-menerus berdasarkan kecepatan:
+    - bobot Idle/Walk/Run mengikuti smoothstep kecepatan, lalu diperhalus (peredam ±70 ms) -> mulai/berhenti/ganti jalan->lari tanpa lompatan pose
+    - Walk & Run dijalankan dengan FASE YANG SAMA (kaki kiri/kanan cocok di kedua klip: LeftUpLeg maks di 0,73 (walk) / 0,74 (run)), jadi blend jalan<->lari tidak "menyilang" kaki
+    - frekuensi langkah = kecepatan / panjang langkah alami klip (Walk ±1,45 m/s, Run ±4,1 m/s) -> kaki tidak meluncur di tanah; di antaranya di-interpolasi
+   CHAR_ANIM_HALUS=false sebelum game mulai untuk kembali ke animasi lama. */
+const GANIM={fps:60,walkV:1.45,runV:4.1,a1:.1,a2:.7,b1:2.4,b2:3.8,wTau:.07,vTau:.08,fwMin:.5,fwMax:1.7,frMin:.65,frMax:1.45};
+function gSmoothClip(c,fps){
+ try{const dur=c.duration,N=Math.max(2,Math.round(dur*fps)),tr=c.tracks.map(t=>{
+  const vt=t.ValueTypeName,isQ=vt==='quaternion';if(!isQ&&vt!=='vector')return t;
+  const sz=t.getValueSize(),n=t.times.length,v=t.values,T=t.times;if(n<3)return t;
+  let closed=true;for(let k=0;k<sz;k++)if(Math.abs(v[(n-1)*sz+k]-v[k])>1e-4)closed=false; // loop tertutup: key terakhir == key pertama
+  const m=closed?n-1:n,at=(i,k)=>{i=closed?((i%m)+m)%m:Math.max(0,Math.min(m-1,i));return v[i*sz+k]};
+  const out=new Float32Array((N+1)*sz),times=new Float32Array(N+1);
+  const q0=new Array(sz),q1=new Array(sz),q2=new Array(sz),q3=new Array(sz);
+  let seg=0;
+  for(let f=0;f<=N;f++){
+   const tc=f===N?dur:f*dur/N;times[f]=tc;
+   if(f===0)seg=0;while(seg<n-2&&T[seg+1]<=tc)seg++; // segmen sumber [T[seg],T[seg+1]]
+   const i=seg,t0=T[i],t1=T[i+1],u=Math.max(0,Math.min(1,(tc-t0)/((t1-t0)||1)));
+   for(let k=0;k<sz;k++){q0[k]=at(i-1,k);q1[k]=at(i,k);q2[k]=at(i+1,k);q3[k]=at(i+2,k)}
+   if(isQ){const al=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3]<0,fl=a=>{for(let k=0;k<4;k++)a[k]=-a[k]};if(al(q1,q0))fl(q0);if(al(q1,q2))fl(q2);if(al(q2,q3))fl(q3)} // satu belahan bola dengan q1
+   const u2=u*u,u3=u2*u;let l=0;
+   for(let k=0;k<sz;k++){const r=.5*(2*q1[k]+(-q0[k]+q2[k])*u+(2*q0[k]-5*q1[k]+4*q2[k]-q3[k])*u2+(-q0[k]+3*q1[k]-3*q2[k]+q3[k])*u3);out[f*sz+k]=r;l+=r*r}
+   if(isQ){l=Math.sqrt(l)||1;for(let k=0;k<4;k++)out[f*sz+k]/=l}
+  }
+  if(closed)for(let k=0;k<sz;k++)out[N*sz+k]=out[k]; // loop persis tertutup
+  return new(isQ?THREE.QuaternionKeyframeTrack:THREE.VectorKeyframeTrack)(t.name,times,out)});
+  return new THREE.AnimationClip(c.name,dur,tr)}catch(e){console.warn('gSmoothClip',c&&c.name,e);return c}}
+function gSmoothClips(an){
+ if(window.CHAR_ANIM_HALUS===false||!an)return an;
+ if(an.__sm)return an.__sm;
+ const o=an.map(c=>/^(Idle|Walk|Run)$/.test(c.name)?gSmoothClip(c,GANIM.fps):c);try{Object.defineProperty(an,'__sm',{value:o})}catch(e){}return o}
 function gAttachWalker(){
  if(!GCH||walker.userData.gm)return;
  const m=gClone(GCH.scene),w=new THREE.Group();w.rotation.y=Math.PI;w.add(m);
@@ -1492,13 +1527,28 @@ function gAttachWalker(){
  const g=new THREE.Group();g.add(w);g.updateMatrixWorld(true);
  const top=g.worldToLocal(B.HeadTop_End?B.HeadTop_End.getWorldPosition(new THREE.Vector3()):new THREE.Vector3(0,1.8,0)).y;
  w.scale.setScalar(1.78/Math.max(.5,top));
- const an=GCH.animations,F=n=>THREE.AnimationClip.findByName(an,n)||an[0];
- const mx=new THREE.AnimationMixer(m),ac=[F('Idle'),F('Walk'),F('Run')].map(c=>mx.clipAction(c));
- let cur=0;ac[0].play();
+ const an=gSmoothClips(GCH.animations),F=n=>THREE.AnimationClip.findByName(an,n)||an[0];
+ const mx=new THREE.AnimationMixer(m),cl=[F('Idle'),F('Walk'),F('Run')],ac=cl.map(c=>mx.clipAction(c));
  walker.children.forEach(c=>c.visible=false);walker.add(w);
- walker.userData.gm=(dt,v)=>{const want=v<.25?0:v<3.6?1:2;
-  if(want!==cur){ac[cur].fadeOut(.2);ac[want].reset().fadeIn(.2).play();cur=want}
-  ac[1].timeScale=Math.max(.6,Math.min(1.8,v/1.5));ac[2].timeScale=Math.max(.7,Math.min(1.5,v/4.2));mx.update(dt)}}
+ if(window.CHAR_ANIM_HALUS===false){ // cara lama: switch + crossfade 0,2 dtk
+  let cur=0;ac[0].play();
+  walker.userData.gm=(dt,v)=>{const want=v<.25?0:v<3.6?1:2;
+   if(want!==cur){ac[cur].fadeOut(.2);ac[want].reset().fadeIn(.2).play();cur=want}
+   ac[1].timeScale=Math.max(.6,Math.min(1.8,v/1.5));ac[2].timeScale=Math.max(.7,Math.min(1.5,v/4.2));mx.update(dt)};return}
+ const G=GANIM,ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},cl3=(a,b,x)=>Math.max(a,Math.min(b,x));
+ const dI=cl[0].duration||4,dW=cl[1].duration||1,dR=cl[2].duration||.633;
+ ac.forEach(a=>{a.play();a.timeScale=0;a.weight=0}); // waktu klip diatur manual tiap frame (fase bersama), mixer hanya mem-blend pose
+ let V=0,ph=0,it=0;const W=[1,0,0];ac[0].weight=1;
+ walker.userData.gm=(dt,v)=>{
+  dt=Math.min(dt,.1);
+  V+=(v-V)*Math.min(1,dt/G.vTau);
+  const s1=ss(G.a1,G.a2,V),s2=ss(G.b1,G.b2,V),T=[1-s1,s1*(1-s2),s1*s2],k=Math.min(1,dt/G.wTau);
+  let sum=0;for(let i=0;i<3;i++){W[i]+=(T[i]-W[i])*k;sum+=W[i]}
+  const fw=cl3(G.fwMin,G.fwMax,V/G.walkV)/dW,fr=cl3(G.frMin,G.frMax,V/G.runV)/dR,f=fw+(fr-fw)*s2; // siklus/detik; jalan & lari satu fase
+  ph=(ph+f*dt)%1;it=(it+dt)%dI;
+  ac[0].time=it;ac[1].time=ph*dW;ac[2].time=ph*dR;
+  for(let i=0;i<3;i++)ac[i].weight=sum>0?W[i]/sum:(i===0?1:0);
+  mx.update(0)}}
 /* ===== akhir fungsi global ===== */
 // ===== KONFIGURASI MODEL =====
 // Isi dengan alamat file .glb jika file HTML ini ditaruh satu folder dengan modelnya, mis. 'motor.glb'.
