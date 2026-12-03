@@ -331,3 +331,38 @@ r.rects.forEach(q=>{const j=window.FENCE_RECTS.indexOf(q);if(j>=0)window.FENCE_R
   tr.insertBefore(b,tr.firstChild);ui();
  }).catch(e=>console.error('Apartemen baru',e));
 }catch(e){console.error('Apartemen baru',e)}})();
+
+/* ===== TROTOAR JALAN LEBAR KIRI (LKR, Z -51,1 s/d -75,1): dua sisi, model GLB trotoar.glb yang sama dengan trotoar jalan utama =====
+   Utara (gambar 1 -> 2): X 16,9 s/d -272,3 di tepi jalan sisi Z -51,1, trotoar ke arah +Z.  Selatan (gambar 3): mulai X 19,0, panjang sama (289,2 m), tepi jalan sisi Z -75,1, trotoar ke arah -Z.
+   Bagian selatan yang bertumpuk dengan trotoar jalan utama (NSW, X 14,85..18,9) tidak digambar ulang. Lebar & susunan sama dengan NSW (3 baris pelat + bibir trotoar di sisi aspal). Tinggi atas 22 cm (ikut naik-turun motor/karakter).
+   LED WALL (dan billboard di sampingnya) digeser ke +Z sejauh ledGeser meter supaya tidak berdiri di atas trotoar. Isi ledGeser:0 untuk tidak menggeser. on:false untuk mematikan. */
+window.TROTOAR_LKR={on:true,y:.12,utara:{x0:16.9,x1:-272.3},selatan:{x0:19.0,len:289.2},ledGeser:4.9};
+(function(){try{
+ const T=window.TROTOAR_LKR;if(!T.on)return;
+ if(typeof LKR==='undefined'||typeof NSW==='undefined'||typeof owG==='undefined'||typeof THREE==='undefined'||typeof chB64ToBuf!=='function'){console.warn('Trotoar LKR: game belum siap');return}
+ const EW=.118,NR=3,W=NSW.x1-NSW.x0,w=(W-EW)/NR,sz=w/1.2;
+ const zN=LKR.z+LKR.w/2,zS=LKR.z-LKR.w/2;
+ const sel0=Math.min(T.selatan.x0,NSW.x0); // di sebelah timur X 14,85 sudah ada trotoar jalan utama
+ const sides=[{zr:zN,dir:1,rot:Math.PI,xa:T.utara.x0,xb:T.utara.x1},{zr:zS,dir:-1,rot:0,xa:sel0,xb:T.selatan.x0-T.selatan.len}];
+ // tinggi lantai: motor & karakter naik ke trotoar
+ const prev=window.gpcH0;
+ window.gpcH0=function(x,z){for(const S of sides){if(x<=S.xa&&x>=S.xb){const d=(z-S.zr)*S.dir;if(d>=0&&d<=W)return T.y+.1}}return prev(x,z)};
+ try{GRD.cache.clear()}catch(e){}
+ chB64ToBuf(window.TRO_B64,'trotoar.glb').then(buf=>new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',ok,no))).then(gl=>{
+  gl.scene.updateMatrixWorld(true);const ms=[];gl.scene.traverse(o=>{if(o.isMesh)ms.push(o)});
+  const stone=ms.find(o=>/stone/i.test((o.material&&o.material.name)||''))||ms[0],edge=ms.find(o=>o!==stone);
+  const prep=o=>{const g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);const m=o.material;if(m.map){m.emissiveMap=m.map;m.emissive=new THREE.Color(0xffffff);m.emissiveIntensity=.4}m.side=THREE.DoubleSide;m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-8;m.needsUpdate=true;return [g,m]};
+  const tiles=[];sides.forEach(S=>{const len=S.xa-S.xb,n=Math.max(1,Math.round(len/2)),Lt=len/n;for(let i=0;i<n;i++)tiles.push({S,x:S.xa-i*Lt-Lt/2,h:Lt/2})});
+  const d=new THREE.Object3D(),[g0,m0]=prep(stone),im0=new THREE.InstancedMesh(g0,m0,tiles.length*NR);let k=0;
+  tiles.forEach(t=>{d.rotation.y=t.S.rot;for(let r=0;r<NR;r++){const q=-EW-r*w+.26*sz;d.position.set(t.x,T.y,t.S.zr-t.S.dir*q);d.scale.set(t.h,1,sz);d.updateMatrix();im0.setMatrixAt(k++,d.matrix)}});
+  im0.frustumCulled=false;owG.add(im0);
+  if(edge){const [g1,m1]=prep(edge),im1=new THREE.InstancedMesh(g1,m1,tiles.length);
+   tiles.forEach((t,i)=>{d.rotation.y=t.S.rot;d.position.set(t.x,T.y,t.S.zr-t.S.dir*.142);d.scale.set(t.h,1,1);d.updateMatrix();im1.setMatrixAt(i,d.matrix)});
+   im1.frustumCulled=false;owG.add(im1)}
+  console.log('Trotoar LKR: '+tiles.length+' ubin (2 sisi), lebar '+W.toFixed(2)+' m');
+ }).catch(e=>console.error('Trotoar LKR',e));
+ // geser LED wall + billboard di sampingnya ke +Z (keluar dari trotoar)
+ const gs=T.ledGeser;
+ if(gs&&window.LEDW&&!LEDW._geser){LEDW._geser=1;LEDW.z+=gs;if(window.LED_OBJ)LED_OBJ.position.z=LEDW.z}
+ if(gs&&window.BBD&&!BBD._geser){BBD._geser=1;const z0=BBD.z;BBD.z+=gs;if(window.BBD_OBJ){BBD_OBJ.position.z=BBD.z;const P=window.GP_POLES;if(P)P.forEach(q=>{if(q&&q[0]===BBD.x&&q[1]===z0)q[1]=BBD.z})}}
+}catch(e){console.error('Trotoar LKR',e)}})();
